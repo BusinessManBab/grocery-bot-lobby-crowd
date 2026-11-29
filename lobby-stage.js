@@ -2,16 +2,16 @@ import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
 import { MAX_SHOWN, lineupSpots, platformPoint } from './lobby-lineup.js';
-import { crowdLayout } from './lobby-crowd.js?v=3';
-import { createCrowdView } from './lobby-crowd-view.js?v=3';
+import { droneCamera, plateCamera, stadiumLayout } from './lobby-crowd.js?v=4';
+import { createCrowdView } from './lobby-crowd-view.js?v=4';
 
 const ASSETS = 'static/hero/';
 const STYLE_KEYS = ['left', 'top', 'width', 'zIndex'];
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
 
-// Up to MAX_SHOWN checked-in bots stand in a lineup of live garage bots. Past that the whole
-// waiting room is drawn on a canvas as one parade marching back from the podium, however many
-// bots check in.
+// Up to MAX_SHOWN checked-in bots stand in a lineup of live garage bots on the lobby photo. Past
+// that a drone takes off from the photo's camera and shows the whole waiting room seated in a
+// stadium round the podium, drawn on canvases, however many bots check in.
 export function createLobbyStage(section) {
   const scene = section.querySelector('[data-lobby-scene]');
   const plate = scene?.querySelector('img');
@@ -25,10 +25,10 @@ export function createLobbyStage(section) {
   const more = scene ? Object.assign(document.createElement('p'), { className: 'lobby-more', hidden: true }) : null;
   if (more) scene.append(more);
   const crowd = scene && L ? createCrowdView(scene, { meta: META, sprite, reduced }) : null;
+  const copy = section.querySelector('.lobby-copy');
   let crowded = false;
-  let crowdCount = -1;
-  let crowdBounds = '';
-  let crowdSpots = [];
+  let stadium = null;
+  let framed = '';
 
   function release(li) {
     for (const key of STYLE_KEYS) li.style[key] = '';
@@ -39,15 +39,19 @@ export function createLobbyStage(section) {
 
   const label = li => ({ name: li.querySelector('strong')?.textContent || '', owner: li.querySelector('small')?.textContent || '' });
 
-  // Highest point (hero-meta px) the crowd may reach: below the band on desktop, inside the phone crop.
-  function crowdTop(view, s, dy, phone) {
-    return Math.max(view.y + ((phone ? 12 : 64) - dy) / s, 120);
+  // Where the drone frames the stadium (CSS px in the scene): right of the lobby copy on desktop,
+  // the whole picture on phones, where the copy sits below it.
+  function droneRegion(box, phone) {
+    const pad = phone ? 10 : 24;
+    const left = phone || !copy ? pad : Math.min(copy.getBoundingClientRect().right - box.left + pad, box.width * 0.55);
+    return { left, top: pad, width: Math.max(160, box.width - left - pad), height: Math.max(120, box.height - 2 * pad) };
   }
 
   function layout() {
     if (!scene || !L) return;
     const items = [...lineup.children].filter(li => !li.classList.contains('match-roster-more'));
     for (const li of placed) if (li.parentNode !== lineup) release(li);
+    const wasCrowded = crowded;
     crowded = items.length > MAX_SHOWN;
     lineup.classList.toggle('is-crowd', crowded);
     const extra = (crowded ? 0 : Math.max(0, items.length - MAX_SHOWN)) + Number(lineup.dataset.more || 0);
@@ -63,24 +67,33 @@ export function createLobbyStage(section) {
     const dx = (box.width - view.w * s) * fx, dy = (box.height - view.h * s) * fy;
     plate.style.objectPosition = `${fx * 100}% ${fy * 100}%`;
     crowd.show(crowded);
+    scene.classList.toggle('is-drone', crowded);
     if (crowded) {
       for (const li of items) if (placed.has(li)) release(li);
-      crowd.setView({ s, dx, dy, vx: view.x, vy: view.y, width: box.width, height: box.height, dpr: Math.min(2, window.devicePixelRatio || 1) });
-      const bounds = { top: crowdTop(view, s, dy, phone) };
-      const signature = String(Math.round(bounds.top));
+      crowd.setSize({ width: box.width, height: box.height, dpr: Math.min(2, window.devicePixelRatio || 1) });
+      const grown = !stadium || stadium.n !== items.length;
+      const tiers = stadium?.tiers.length;
+      if (grown) stadium = stadiumLayout(items.length);
+      const region = droneRegion(box, phone);
+      const signature = `${stadium.tiers.length}/${stadium.span.toFixed(3)}/${box.width}x${box.height}/${Math.round(region.left)}`;
+      if (!wasCrowded) {
+        // Take off from exactly where the lobby photo was shot.
+        crowd.fly(plateCamera({ s, dx, dy, vx: view.x, vy: view.y }), droneCamera(stadium, region, META), 2.6, { entering: true });
+      } else if (signature !== framed) {
+        // More tiers: the drone backs off a little further. A resize just reframes.
+        const moved = grown && (stadium.tiers.length !== tiers || stadium.tiers.length === 1);
+        crowd.fly(null, droneCamera(stadium, region, META), moved ? 1.2 : 0);
+      }
+      framed = signature;
       const entries = items.map(li => {
         const bot = li.querySelector('.gbot-slot');
         return { key: li, look: bot?.look || cleanLook(null), me: li.classList.contains('is-me'), label: () => label(li) };
       });
-      // Same people, same space: only looks may have changed, so skip re-solving the parade.
-      const animate = items.length !== crowdCount && signature === crowdBounds;
-      if (items.length !== crowdCount || signature !== crowdBounds) crowdSpots = crowdLayout(items.length, META, bounds).spots;
-      crowd.update(entries, crowdSpots, { animate });
-      crowdCount = items.length;
-      crowdBounds = signature;
+      crowd.update(entries, stadium);
       return;
     }
-    crowdCount = -1;
+    stadium = null;
+    framed = '';
     const cw = B.crop[2] - B.crop[0];
     const { spots, rowGap, size } = lineupSpots(items.length, L.slots);
     // Screen pixels between two neighbours in the same row, used to cap name tags.

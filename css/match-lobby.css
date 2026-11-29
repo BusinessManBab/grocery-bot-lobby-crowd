@@ -175,7 +175,10 @@ body:has(.lobby-page) { background: #1d1724; }
   .lobby-lineup li.is-back strong { display: none; }
 }
 
-/* Crowd: past ten checked-in bots the waiting room is one canvas parade (lobby-crowd-view.js). */
+/* Crowd: past ten checked-in bots a drone shows the waiting room seated in a stadium (lobby-crowd-view.js). */
+.lobby-plate img { transition: opacity .9s ease; }
+.lobby-scene.is-drone .lobby-plate img { opacity: 0; }
+.lobby-crowd.is-out, .lobby-crowd-tags.is-out { opacity: 0; transition: opacity .45s ease; }
 .gbot-slot { display: contents; }
 .lobby-crowd { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; touch-action: manipulation; }
 .lobby-crowd[hidden], .lobby-crowd-tags[hidden] { display: none; }

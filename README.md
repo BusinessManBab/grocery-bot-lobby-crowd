@@ -1,7 +1,7 @@
 # Grocery Bot lobby crowd preview
 
 The grocerybot.no ranked lobby with 10, 20, 50, 100 or 1000 example players checked in.
-Up to 10 bots stand in the usual lineup; past that the waiting room becomes a parade that starts wide on the podium and marches back, thinner and smaller, into the dark.
+Up to 10 bots stand in the usual lineup; past that a drone takes off from the lobby camera and shows every player seated in a stadium round the podium, filled from the front row out.
 
 Live: https://businessmanbab.github.io/grocery-bot-lobby-crowd/
 

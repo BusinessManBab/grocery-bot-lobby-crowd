@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="css/site-base.css">
 <link rel="stylesheet" href="css/garage.css">
-<link rel="stylesheet" href="css/match-lobby.css?v=3">
+<link rel="stylesheet" href="css/match-lobby.css?v=4">
 <style>
 /* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
 :root {
@@ -103,14 +103,14 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
           <p>Join from your bot folder.</p>
           <pre><code>grocerybot ranked</code></pre>
         </div>
-        <p class="preview-note">Preview with example players. Hover a bot to see its name, click to poke it. Your bot wears the red tag.</p>
+        <p class="preview-note">Preview with example players. Past 10 players a drone flies up and shows everyone in the stands. Hover a bot to see its name, click to poke it. Your bot wears the red tag.</p>
       </div>
     </div>
   </section>
 </main>
 
 <script type="module">
-import { createLobbyStage } from './lobby-stage.js?v=3';
+import { createLobbyStage } from './lobby-stage.js?v=4';
 
 const section = document.getElementById('match-lobby');
 const stage = createLobbyStage(section);
