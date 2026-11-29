@@ -102,7 +102,10 @@ export const STADIUM = {
   base: 0.3, // height of the first tier
   span: 92 * Math.PI / 180, // each side of the stadium's back, so the stands wrap round the podium
   seat: 0.66, // seat spacing along a tier
-  wall: 1.3, // back wall above the top tier
+  wall: 2, // back wall above the top tier
+  thick: 0.7, // thickness of the stadium walls
+  frontWall: 1.4, // height of the low wall closing the stadium on the camera side
+  frontReach: 2.6, // how far past the podium that front wall curves round
 };
 
 export const stadiumPoint = (r, theta, z) => [r * Math.cos(BACK + theta), r * Math.sin(BACK + theta), z];
@@ -133,12 +136,32 @@ export function stadiumLayout(n) {
   return { tiers, seats, n, span, outer: top.r1, height: top.z + S.wall, size: S.size };
 }
 
-// Points that must stay in frame: the podium front, the stands' front edge and the back wall.
+// Radius of the stadium's perimeter wall at angle theta: behind the stands it is the back wall; past
+// the ends of the stands it curves round the open side, closer in, as a low wall.
+export function wallRadius(st, theta) {
+  const a = Math.abs(Math.atan2(Math.sin(theta), Math.cos(theta)));
+  if (a <= st.span) return st.outer;
+  const t = Math.min(1, (a - st.span) / (Math.PI - st.span)), ease = t * t * (3 - 2 * t);
+  return st.outer + (PLATFORM.radius + STADIUM.frontReach - st.outer) * ease;
+}
+
+// The low front wall as a list of angles, from one end of the stands round to the other.
+export function frontWallAngles(st, steps = 48) {
+  const from = st.span, to = 2 * Math.PI - st.span;
+  return Array.from({ length: steps + 1 }, (_, i) => from + (to - from) * i / steps);
+}
+
+// Points that must stay in frame: the podium front, the stands' front edge, the back wall and the
+// low front wall.
 function stadiumHull(st, botH) {
   const pts = [stadiumPoint(PLATFORM.radius, Math.PI, 0)];
   for (let k = -8; k <= 8; k++) {
     const theta = (k / 8) * st.span;
-    pts.push(stadiumPoint(STADIUM.front, theta, 0), stadiumPoint(st.outer, theta, Math.max(st.height, st.tiers.at(-1).z + botH)));
+    pts.push(stadiumPoint(STADIUM.front, theta, 0), stadiumPoint(st.outer + STADIUM.thick, theta, Math.max(st.height, st.tiers.at(-1).z + botH)));
+  }
+  for (const theta of frontWallAngles(st, 16)) {
+    const r = wallRadius(st, theta) + STADIUM.thick;
+    pts.push(stadiumPoint(r, theta, 0), stadiumPoint(r, theta, STADIUM.frontWall));
   }
   return pts;
 }

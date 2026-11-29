@@ -1,5 +1,5 @@
 import { COLORS } from './looks.js';
-import { PLATFORM, STADIUM, botMetres, lerpCamera, stadiumPoint } from './lobby-crowd.js?v=4';
+import { PLATFORM, STADIUM, botMetres, frontWallAngles, lerpCamera, stadiumPoint, wallRadius } from './lobby-crowd.js?v=5';
 
 // Draws the drone view of a crowded lobby: the stadium on one canvas (redrawn only while the camera
 // moves) and the seated bots on another, from one baked sprite per colour and one small face sprite
@@ -315,6 +315,40 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
   };
   const ring = (r, z) => Array.from({ length: 73 }, (_, i) => P([r * Math.cos(i / 72 * Math.PI * 2), r * Math.sin(i / 72 * Math.PI * 2), z]));
   const metresToPx = (m, at) => cam.f * m / P(at).depth;
+  const at = (r, theta, z) => P(stadiumPoint(r, theta, z));
+  // Fill a quad and stroke it in the same colour, so neighbouring quads meet without hairline gaps.
+  function quad(g, points, colour) {
+    g.fillStyle = colour;
+    g.strokeStyle = colour;
+    g.lineWidth = 0.75;
+    polygon(g, points);
+    g.fill();
+    g.stroke();
+  }
+  // The whole perimeter at ground level, `extra` metres outside the walls.
+  const outline = (st, extra, z = 0) => Array.from({ length: 97 }, (_, i) => {
+    const theta = -Math.PI + (i / 96) * 2 * Math.PI;
+    return at(wallRadius(st, theta) + STADIUM.thick + extra, theta, z);
+  });
+
+  // The low wall round the open side, in segments: `near` draws the ones whose outside faces the
+  // camera (drawn last, in front of everything), otherwise the far ones whose inside shows.
+  function frontWall(g, st, near) {
+    const T = STADIUM.thick, h = STADIUM.frontWall, angles = frontWallAngles(st, 48), parts = [];
+    for (let i = 0; i < angles.length - 1; i++) {
+      const a = angles[i], b = angles[i + 1], m = (a + b) / 2;
+      const normal = stadiumPoint(1, m, 0), mid = stadiumPoint(wallRadius(st, m) + T / 2, m, h / 2);
+      const facing = normal[0] * (cam.loc[0] - mid[0]) + normal[1] * (cam.loc[1] - mid[1]) > 0;
+      if (facing === near) parts.push({ a, b, depth: P(mid).depth });
+    }
+    parts.sort((x, y) => y.depth - x.depth);
+    for (const { a, b } of parts) {
+      const ra = wallRadius(st, a), rb = wallRadius(st, b), face = near ? T : 0;
+      quad(g, [at(ra + face, a, 0), at(rb + face, b, 0), at(rb + face, b, h), at(ra + face, a, h)], near ? '#2c2434' : '#231c2a');
+      if (near) quad(g, [at(ra + T, a, h - 0.26), at(rb + T, b, h - 0.26), at(rb + T, b, h - 0.06), at(ra + T, a, h - 0.06)], '#c8102e');
+      quad(g, [at(ra, a, h), at(rb, b, h), at(rb + T, b, h), at(ra + T, a, h)], '#564b62');
+    }
+  }
 
   function drawStands() {
     const g = sg, st = stadium, w = size.width, h = size.height;
@@ -341,6 +375,13 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
       polygon(g, pts);
       g.fill();
     }
+    // A soft shadow round the outside of the stadium, then the concourse floor inside its walls.
+    g.fillStyle = 'rgba(8, 4, 12, .32)';
+    polygon(g, outline(st, 1.4));
+    g.fill();
+    g.fillStyle = '#2d2634';
+    polygon(g, outline(st, 0));
+    g.fill();
     // The pitch round the podium, with a painted ring.
     g.fillStyle = '#3b3442';
     polygon(g, ring(STADIUM.front, 0));
@@ -349,26 +390,36 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
     g.lineWidth = Math.max(1, metresToPx(0.06, [0, 0, 0]));
     polygon(g, ring(STADIUM.front - 0.55, 0));
     g.stroke();
-    // Back wall with a red band, behind the top tier.
-    const wallTop = top.z + STADIUM.wall;
-    g.fillStyle = '#1b1521';
+    // Back wall behind the top tier: its inside face, a red band and its thick top.
+    const wallTop = top.z + STADIUM.wall, T = STADIUM.thick;
+    const inner = g.createLinearGradient(0, at(st.outer, 0, wallTop).y, 0, at(st.outer, 0, top.z).y);
+    inner.addColorStop(0, '#2c2433'); inner.addColorStop(1, '#17121c');
+    g.fillStyle = inner;
     polygon(g, [...arc(st.outer, wallTop, span), ...arc(st.outer, top.z, span).reverse()]);
     g.fill();
     g.fillStyle = '#c8102e';
-    polygon(g, [...arc(st.outer, wallTop, span), ...arc(st.outer, wallTop - 0.28, span).reverse()]);
+    polygon(g, [...arc(st.outer, wallTop - 0.12, span), ...arc(st.outer, wallTop - 0.42, span).reverse()]);
     g.fill();
+    g.fillStyle = '#564b62';
+    polygon(g, [...arc(st.outer, wallTop, span), ...arc(st.outer + T, wallTop, span).reverse()]);
+    g.fill();
+    // The far stretches of the low front wall, seen from inside.
+    frontWall(g, st, false);
     // Tiers from the back row to the front: the step, its riser with a red lip, and empty seats.
     const empty = new Map();
     for (let k = Math.max(st.n, 0); k < st.seats.length; k++) {
       const seat = st.seats[k];
       if (Math.abs(seat.theta) <= span) (empty.get(seat.tier) || empty.set(seat.tier, []).get(seat.tier)).push(seat);
     }
-    for (let i = st.tiers.length - 1; i >= 0; i--) {
+    const tiers = st.tiers.length;
+    for (let i = tiers - 1; i >= 0; i--) {
       const tier = st.tiers[i];
-      g.fillStyle = i % 2 ? '#3a3046' : '#33293f';
+      // Higher tiers catch a little more of the evening light.
+      const lift = tiers > 1 ? i / (tiers - 1) : 0;
+      g.fillStyle = `rgb(${Math.round(51 + 14 * lift + (i % 2) * 6)}, ${Math.round(41 + 10 * lift + (i % 2) * 5)}, ${Math.round(63 + 14 * lift + (i % 2) * 7)})`;
       polygon(g, [...arc(tier.r0, tier.z, span), ...arc(tier.r1, tier.z, span).reverse()]);
       g.fill();
-      g.fillStyle = '#211a28';
+      g.fillStyle = '#1d1624';
       polygon(g, [...arc(tier.r0, tier.z, span), ...arc(tier.r0, tier.below, span).reverse()]);
       g.fill();
       g.strokeStyle = 'rgba(200, 16, 46, .85)';
@@ -384,14 +435,23 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
         g.fill();
       }
     }
-    // Stepped end walls where the stands stop.
-    g.fillStyle = '#2a2233';
+    // Solid end walls where the stands stop: the stepped side of the stands, a lit edge along the
+    // steps, and the end of the thick back wall.
     for (const side of [-1, 1]) {
-      const theta = side * span, pts = [P(stadiumPoint(STADIUM.front, theta, 0))];
-      for (const tier of st.tiers) pts.push(P(stadiumPoint(tier.r0, theta, tier.z)), P(stadiumPoint(tier.r1, theta, tier.z)));
-      pts.push(P(stadiumPoint(st.outer, theta, wallTop)), P(stadiumPoint(st.outer, theta, 0)));
-      polygon(g, pts);
+      const theta = side * span, steps = [at(STADIUM.front, theta, 0)];
+      for (const tier of st.tiers) steps.push(at(tier.r0, theta, tier.z), at(tier.r1, theta, tier.z));
+      const shade = g.createLinearGradient(0, at(st.outer, theta, wallTop).y, 0, at(STADIUM.front, theta, 0).y);
+      shade.addColorStop(0, '#382e43'); shade.addColorStop(1, '#221b29');
+      g.fillStyle = shade;
+      polygon(g, [...steps, at(st.outer, theta, top.z), at(st.outer, theta, 0)]);
       g.fill();
+      g.strokeStyle = 'rgba(255, 238, 230, .18)';
+      g.lineWidth = Math.max(1, metresToPx(0.08, stadiumPoint(st.outer, theta, top.z)));
+      g.beginPath();
+      steps.forEach((p, j) => (j ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+      g.stroke();
+      quad(g, [at(st.outer, theta, 0), at(st.outer + T, theta, 0), at(st.outer + T, theta, wallTop), at(st.outer, theta, wallTop)], '#2f2738');
+      quad(g, [at(st.outer, theta, wallTop - 0.12), at(st.outer + T, theta, wallTop - 0.12), at(st.outer + T, theta, wallTop - 0.42), at(st.outer, theta, wallTop - 0.42)], '#c8102e');
     }
     // Floodlights at both ends.
     for (const side of [-1, 1]) {
@@ -434,6 +494,8 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
     g.strokeStyle = 'rgba(255, 255, 255, .22)';
     g.lineWidth = 1;
     g.stroke();
+    // The low front wall last: it stands between the drone and the pitch.
+    frontWall(g, st, true);
   }
 
   function draw(stamp) {

@@ -2,8 +2,8 @@ import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
 import { MAX_SHOWN, lineupSpots, platformPoint } from './lobby-lineup.js';
-import { droneCamera, plateCamera, stadiumLayout } from './lobby-crowd.js?v=4';
-import { createCrowdView } from './lobby-crowd-view.js?v=4';
+import { droneCamera, plateCamera, stadiumLayout } from './lobby-crowd.js?v=5';
+import { createCrowdView } from './lobby-crowd-view.js?v=5';
 
 const ASSETS = 'static/hero/';
 const STYLE_KEYS = ['left', 'top', 'width', 'zIndex'];
