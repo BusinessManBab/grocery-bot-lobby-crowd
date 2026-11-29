@@ -2,7 +2,7 @@ import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
 import { MAX_SHOWN, lineupSpots, platformPoint } from './lobby-lineup.js';
-import { crowdLayout } from './lobby-crowd.js';
+import { crowdLayout } from './lobby-crowd.js?v=2';
 import { createCrowdView } from './lobby-crowd-view.js';
 
 const ASSETS = 'static/hero/';
@@ -15,7 +15,6 @@ export function createLobbyStage(section) {
   const scene = section.querySelector('[data-lobby-scene]');
   const plate = scene?.querySelector('img');
   const lineup = section.querySelector('#match-roster');
-  const copy = section.querySelector('.lobby-copy');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phoneQuery = window.matchMedia('(max-width: 720px)');
   const bots = new Set();
@@ -39,14 +38,9 @@ export function createLobbyStage(section) {
 
   const label = li => ({ name: li.querySelector('strong')?.textContent || '', owner: li.querySelector('small')?.textContent || '' });
 
-  // Free plate space for the crowd in hero-meta px: right of the copy on desktop, the phone crop on phones.
-  function freeSpace(box, view, s, dx, dy, phone) {
-    const toX = px => view.x + (px - dx) / s, toY = px => view.y + (px - dy) / s;
-    const copyRight = !phone && copy ? copy.getBoundingClientRect().right - box.left + 24 : 0;
-    const left = Math.max(toX(Math.max(16, copyRight)), view.x + 20);
-    const right = Math.min(toX(box.width - 16), view.x + view.w - 20);
-    const top = Math.max(toY(phone ? 12 : 64), 120);
-    return { left: Math.min(left, right - 600), right, top };
+  // Highest point (hero-meta px) the crowd may reach: below the band on desktop, inside the phone crop.
+  function crowdTop(view, s, dy, phone) {
+    return Math.max(view.y + ((phone ? 12 : 64) - dy) / s, 120);
   }
 
   function layout() {
@@ -71,8 +65,8 @@ export function createLobbyStage(section) {
     if (crowded) {
       for (const li of items) if (placed.has(li)) release(li);
       crowd.setView({ s, dx, dy, vx: view.x, vy: view.y, width: box.width, height: box.height, dpr: Math.min(2, window.devicePixelRatio || 1) });
-      const bounds = freeSpace(box, view, s, dx, dy, phone);
-      const signature = `${Math.round(bounds.left)}/${Math.round(bounds.right)}/${Math.round(bounds.top)}`;
+      const bounds = { top: crowdTop(view, s, dy, phone) };
+      const signature = String(Math.round(bounds.top));
       const entries = items.map(li => {
         const bot = li.querySelector('.gbot-slot');
         return { key: li, look: bot?.look || cleanLook(null), me: li.classList.contains('is-me'), label: () => label(li) };

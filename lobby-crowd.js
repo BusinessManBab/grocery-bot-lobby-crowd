@@ -11,10 +11,9 @@ const SHIFT = [-0.2, -0.02];
 // The hero bot of hero-meta.json (bot.*) was rendered standing here.
 const HERO_AT = [0.55, -2.05, 0.13];
 export const PLATFORM = { radius: 2.85, top: 0.13 };
-// The lineup slots stand 0.3 m right of the platform centre; the heap shares that centre line.
-const CENTRE_X = 0.3;
-// The front row of the heap stands just behind the front lineup row (y = -1.35).
-const FRONT_Y = -1.45;
+// How far forward / back on the deck the heap may reach, as a share of the usable radius.
+const MAX_FRONT = 0.82;
+const MAX_BACK = 0.9;
 
 const sub = (a, b) => a.map((v, i) => v - b[i]);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -49,8 +48,6 @@ function botMetres(meta) {
   return { w: (b.baseRight[0] - b.baseLeft[0]) / ppm, h: (b.base[1] - b.head[1]) / ppm, hPx: b.base[1] - b.head[1] };
 }
 
-const onPlatform = (x, y) => Math.hypot(x, y) < PLATFORM.radius - 0.12;
-
 // Small deterministic noise so a crowd looks the same on every refresh.
 export function noise(i, salt) {
   let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);
@@ -69,49 +66,32 @@ export function crowdTuning(n) {
   };
 }
 
-// Free space on the plate (meta px) the heap may fill.
-export const DEFAULT_BOUNDS = { left: 720, right: 2160, top: 300 };
+// Highest point on the plate (meta px) a bot's basket may reach.
+export const DEFAULT_BOUNDS = { top: 300 };
 
-function frontX(target) {
-  let lo = -6, hi = 6;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (project([mid, FRONT_Y, PLATFORM.top]).x < target) lo = mid; else hi = mid;
-  }
-  return (lo + hi) / 2;
-}
-
-// Rows of a heap on a hex lattice: odd rows sit half a bot over, so every bot peeks out between
-// the two in front of it, and each row climbs `peek` of a bot height (onto the baskets in front).
-function heap(n, size, tune, m, centre) {
-  const dx = m.w * size * tune.overlap;
-  const dy = dx * 0.8;
-  const base = project([centre, FRONT_Y, PLATFORM.top]);
-  const k0 = scaleAt([centre, FRONT_Y, PLATFORM.top]);
-  const step = m.hPx * k0 * size * tune.peek;
-  const ppm = project([centre + 1, FRONT_Y, PLATFORM.top]).x - base.x;
-  const botW = m.w * ppm * size * 1.05, botH = m.hPx * k0 * size;
-  // Keep the silhouette about 0.42 as tall as it is wide.
-  const fit = halfWidth => {
-    const rows = Math.max(1, Math.round((2 * halfWidth * ppm * 0.42) / step));
-    const lanes = [];
-    for (let r = 0; r < rows; r++) {
-      const t = rows > 1 ? r / rows : 0;
-      const reach = halfWidth * Math.sqrt(1 - t * t), shift = r % 2 ? 0.5 : 0;
-      const lane = [];
-      for (let j = Math.ceil(-reach / dx - shift); j + shift <= reach / dx + 1e-9; j++) lane.push((j + shift) * dx);
-      if (!lane.length) lane.push(shift * dx);
-      lanes.push(lane);
-    }
-    return { rows, lanes, total: lanes.reduce((a, l) => a + l.length, 0) };
+// Rows of a heap on the podium, on a hex lattice: odd rows sit half a bot over, so every bot peeks
+// out between the two in front of it, and each row climbs `peek` of a bot height onto the baskets
+// in front. Every row is cut to the podium's chord at its depth, so all feet stay on the deck.
+function podiumRows(n, size, tune, m, top) {
+  const dx = m.w * size * tune.overlap, dy = dx * 0.8;
+  const reach = PLATFORM.radius - m.w * size * 0.35 - 0.06;
+  const chord = y => Math.sqrt(Math.max(0, reach * reach - y * y));
+  const lane = (r, y) => {
+    const shift = r % 2 ? 0.5 : 0, half = chord(y), list = [];
+    for (let j = Math.ceil(-half / dx - shift); (j + shift) * dx <= half + 1e-9; j++) list.push((j + shift) * dx);
+    return list;
   };
-  let lo = 0, hi = 12;
-  for (let i = 0; i < 30; i++) {
-    const mid = (lo + hi) / 2;
-    if (fit(mid).total >= n) hi = mid; else lo = mid;
+  for (let rows = 1; ; rows++) {
+    // Centre the rows in use on the podium, so a small heap stands in the middle of the deck.
+    const y0 = Math.max(-reach * MAX_FRONT, -(rows - 1) * dy / 2);
+    if (y0 + (rows - 1) * dy > reach * MAX_BACK) return null;
+    const lanes = Array.from({ length: rows }, (_, r) => lane(r, y0 + r * dy));
+    if (lanes.reduce((a, l) => a + l.length, 0) < n) continue;
+    const k0 = scaleAt([0, y0, PLATFORM.top]);
+    const step = m.hPx * k0 * size * tune.peek;
+    if (project([0, y0, PLATFORM.top]).y - (rows - 1) * step - m.hPx * k0 * size < top) return null;
+    return { lanes, dx, dy, y0, step, chord };
   }
-  const shape = fit(hi);
-  return { ...shape, dx, dy, step, base, width: 2 * hi * ppm + botW, height: (shape.rows - 1) * step + botH };
 }
 
 // World z at which a bot at (x, y) shows its base at screen height `target`.
@@ -126,48 +106,46 @@ function liftTo(x, y, target, floor) {
 }
 
 // Spots for n bots, best spot first (front and centre). x/y are the bot's base on the plate in
-// meta px, k the sprite scale relative to the hero bot, depth sorts drawing (far first).
+// meta px, k the sprite scale relative to the hero bot, depth sorts drawing (far first);
+// world holds the base in metres (podium centre at 0, 0).
 export function crowdLayout(n, meta, bounds = DEFAULT_BOUNDS) {
   if (n <= 0) return { spots: [], size: 0 };
   const m = botMetres(meta);
   const tune = crowdTuning(n);
-  const centre = clamp(frontX((bounds.left + bounds.right) / 2), CENTRE_X - 1, CENTRE_X + 1);
-  const maxW = bounds.right - bounds.left;
-  // Largest bot size that still fits the free space.
-  const fits = s => s.width <= maxW && s.height <= s.base.y - bounds.top;
-  let size = tune.cap, shape = heap(n, size, tune, m, centre);
-  if (!fits(shape)) {
-    let lo = 0.05, hi = tune.cap;
-    for (let i = 0; i < 18; i++) {
+  // Largest bot size whose heap fits on the podium and under the top of the free space.
+  let size = tune.cap, shape = podiumRows(n, size, tune, m, bounds.top);
+  if (!shape) {
+    let lo = 0.03, hi = tune.cap;
+    for (let i = 0; i < 20; i++) {
       const mid = (lo + hi) / 2;
-      if (fits(heap(n, mid, tune, m, centre))) lo = mid; else hi = mid;
+      if (podiumRows(n, mid, tune, m, bounds.top)) lo = mid; else hi = mid;
     }
     size = lo;
-    shape = heap(n, size, tune, m, centre);
+    shape = podiumRows(n, size, tune, m, bounds.top) || podiumRows(n, size, tune, m, -Infinity);
   }
-  const { lanes, dx, dy, step } = shape;
+  const { lanes, dx, dy, y0, step, chord } = shape;
   const spots = [];
   lanes.forEach((lane, r) => {
-    const y = FRONT_Y + r * dy;
     for (const offset of lane) {
       const i = spots.length;
-      const x = centre + offset + (noise(i, 1) - 0.5) * dx * 0.16;
-      const wy = y + (noise(i, 2) - 0.5) * dy * 0.3;
-      const floor = onPlatform(x, wy) ? PLATFORM.top : 0;
+      const wy = y0 + r * dy + (noise(i, 2) - 0.5) * dy * 0.3;
+      const half = chord(wy);
+      const wx = clamp(offset + (noise(i, 1) - 0.5) * dx * 0.16, -half, half);
       // Row 0 stands on the deck; the rows behind climb onto the bots in front.
-      const front = project([x, FRONT_Y, onPlatform(x, FRONT_Y) ? PLATFORM.top : 0]).y;
-      const z = r === 0 ? floor : liftTo(x, wy, front - r * step + (noise(i, 3) - 0.5) * step * 0.16, floor);
-      const p = project([x, wy, z]);
+      const front = project([wx, y0, PLATFORM.top]).y;
+      const wz = r === 0 ? PLATFORM.top : liftTo(wx, wy, front - r * step + (noise(i, 3) - 0.5) * step * 0.16, PLATFORM.top);
+      const p = project([wx, wy, wz]);
       spots.push({
         x: p.x, y: p.y, depth: p.depth, row: r,
-        k: scaleAt([x, wy, z]) * size * (0.95 + noise(i, 4) * 0.1),
+        k: scaleAt([wx, wy, wz]) * size * (0.95 + noise(i, 4) * 0.1),
         tilt: (noise(i, 5) - 0.5) * (r ? 14 : 8),
-        grounded: z - floor < 0.04,
+        grounded: wz - PLATFORM.top < 0.04,
+        world: [wx, wy, wz],
         rank: r * 1000 + Math.abs(offset),
       });
     }
   });
   spots.sort((a, b) => a.rank - b.rank);
   spots.length = n;
-  return { spots, size, rows: lanes.length };
+  return { spots, size, rows: Math.max(...spots.map(s => s.row)) + 1 };
 }
