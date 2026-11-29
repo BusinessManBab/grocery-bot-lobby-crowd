@@ -1,6 +1,6 @@
 import { COLORS } from './looks.js';
 
-// Draws a crowded lobby (lobby-crowd.js spots) on one canvas: one baked sprite per colour and one
+// Draws a crowded lobby (lobby-crowd.js parade spots) on one canvas: one baked sprite per colour and one
 // small face sprite per expression, a single throttled animation loop that sleeps off screen, and
 // DOM name tags only for your bot and the one under the pointer. Hundreds of bots stay cheap.
 
@@ -199,6 +199,8 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
     });
     order = [...bots].sort((a, b) => b.to.depth - a.to.depth);
     const k = Math.max(0, ...spots.map(s => s.k));
+    // Bots further down the parade fade into the dark behind the podium.
+    for (const bot of bots) bot.fade = k ? clamp(.3 + .7 * (bot.to.k / k) ** .8, .3, 1) : 1;
     setRes(k);
     request();
   }
@@ -274,7 +276,7 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
     const dt = lastDraw ? Math.min(.1, (stamp - lastDraw) / 1000) : 0;
     lastDraw = stamp;
     const started = performance.now();
-    // A few random hops keep the heap alive: about one a second for 10 bots, four for a big crowd.
+    // A few random hops keep the parade alive: about one a second for 10 bots, four for a big crowd.
     if (!reduced && bots.length) {
       hopClock += dt * Math.min(4, .1 * bots.length) * 2 * Math.random();
       while (hopClock >= 1) { hopClock -= 1; hop(bots[Math.floor(Math.random() * bots.length)], now, .6 + Math.random() * .5); }
@@ -294,7 +296,7 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
         const p = poses.get(bot);
         if (!p.grounded) continue;
         const air = Math.min(1, p.lift / Math.max(1, (base[1] - headY) * p.K * .3));
-        ctx.globalAlpha = .55 * (1 - air * .6);
+        ctx.globalAlpha = .55 * (1 - air * .6) * bot.fade;
         ctx.setTransform(p.K * d, 0, 0, p.K * d, p.x * d, p.y * d);
         ctx.drawImage(shadow, shadowBox[0], shadowBox[1], shadowBox[2], shadowBox[3]);
       }
@@ -306,6 +308,7 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
       const sheet = body(look.color);
       if (!sheet) { busy = true; continue; }
       const p = poses.get(bot);
+      ctx.globalAlpha = bot === hovered || bot === pinned ? 1 : bot.fade;
       const r = p.tilt * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
       const a = p.K * p.sx, e = p.K * p.sy;
       ctx.setTransform(cos * a * d, sin * a * d, -sin * e * d, cos * e * d, p.x * d, (p.y - p.lift) * d);
@@ -323,6 +326,7 @@ export function createCrowdView(scene, { meta, sprite, reduced = false }) {
       } else gx = gy = 0;
       ctx.drawImage(f, face.x - base[0] + gx * 1.05 * u, face.y - base[1] + gy * .9 * u, face.w, face.h);
     }
+    ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     placeTags(poses);
     // Slow devices get fewer frames rather than a janky page.

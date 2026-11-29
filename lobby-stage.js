@@ -2,15 +2,16 @@ import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
 import { MAX_SHOWN, lineupSpots, platformPoint } from './lobby-lineup.js';
-import { crowdLayout } from './lobby-crowd.js?v=2';
-import { createCrowdView } from './lobby-crowd-view.js';
+import { crowdLayout } from './lobby-crowd.js?v=3';
+import { createCrowdView } from './lobby-crowd-view.js?v=3';
 
 const ASSETS = 'static/hero/';
 const STYLE_KEYS = ['left', 'top', 'width', 'zIndex'];
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
 
 // Up to MAX_SHOWN checked-in bots stand in a lineup of live garage bots. Past that the whole
-// waiting room is drawn as one huddled crowd on a canvas, however many bots check in.
+// waiting room is drawn on a canvas as one parade marching back from the podium, however many
+// bots check in.
 export function createLobbyStage(section) {
   const scene = section.querySelector('[data-lobby-scene]');
   const plate = scene?.querySelector('img');
@@ -71,7 +72,7 @@ export function createLobbyStage(section) {
         const bot = li.querySelector('.gbot-slot');
         return { key: li, look: bot?.look || cleanLook(null), me: li.classList.contains('is-me'), label: () => label(li) };
       });
-      // Same people, same space: only looks may have changed, so skip re-solving the heap.
+      // Same people, same space: only looks may have changed, so skip re-solving the parade.
       const animate = items.length !== crowdCount && signature === crowdBounds;
       if (items.length !== crowdCount || signature !== crowdBounds) crowdSpots = crowdLayout(items.length, META, bounds).spots;
       crowd.update(entries, crowdSpots, { animate });
