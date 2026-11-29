@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Preview of the grocerybot.no ranked lobby with 10, 20, 50, 100 or 1000 players checked in.">
+<meta name="theme-color" content="#c8102e">
+<title>Lobby Crowd Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
+<link rel="stylesheet" href="css/site-base.css">
+<link rel="stylesheet" href="css/garage.css">
+<link rel="stylesheet" href="css/match-lobby.css">
+<style>
+/* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
+:root {
+  --red: #c8102e;
+  --red-deep: #a60d26;
+  --night: #1d1724;
+  --paper-on-night: #ffffff;
+  --muted-on-night: rgba(255, 255, 255, .72);
+  --chip: rgba(255, 255, 255, .14);
+  --band: 64px;
+  color-scheme: dark;
+  font-family: Mulish, 'Mulish Fallback', Arial, sans-serif;
+  background: var(--night);
+  color: var(--paper-on-night);
+}
+html, body { background: var(--night); }
+body { margin: 0; min-height: 100%; }
+[hidden] { display: none !important; }
+
+.band { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--red); color: #fff; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--red); }
+.band-inner {
+  min-height: var(--band); display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.lockup { display: flex; align-items: baseline; gap: 10px; font-weight: 900; font-size: 19px; letter-spacing: -.01em; }
+.lockup small { font-size: 13px; font-weight: 800; opacity: .8; letter-spacing: .04em; text-transform: uppercase; }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.controls > span { font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, .2); }
+.seg button, .join {
+  appearance: none; border: 0; border-radius: 999px; padding: 7px 14px; background: none; color: #fff;
+  font: 800 14px/1 Mulish, Arial, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: #fff; color: var(--red-deep); }
+.seg button:hover:not([aria-pressed="true"]) { background: rgba(255, 255, 255, .16); }
+.join { border: 1.5px solid rgba(255, 255, 255, .7); }
+.join:hover { background: rgba(255, 255, 255, .16); }
+.seg button:focus-visible, .join:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.lobby-page { --shell: min(1240px, calc(100% - 96px)); }
+.preview-note { margin-top: .9rem; font-size: 13px; font-weight: 700; color: var(--muted-on-night); line-height: 1.45; }
+@media (max-width: 720px) {
+  .lobby-page { --shell: calc(100% - 32px); }
+  .lobby-page { height: auto; min-height: calc(100svh - var(--band)); }
+}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="band-inner">
+    <div class="lockup">Grocery Bot <small>Lobby preview</small></div>
+    <div class="controls" role="group" aria-label="Players checked in">
+      <span id="players-label">Players</span>
+      <div class="seg" id="counts">
+        <button type="button" id="n-10" data-n="10" aria-pressed="false">10</button>
+        <button type="button" id="n-20" data-n="20" aria-pressed="false">20</button>
+        <button type="button" id="n-50" data-n="50" aria-pressed="true">50</button>
+        <button type="button" id="n-100" data-n="100" aria-pressed="false">100</button>
+        <button type="button" id="n-1000" data-n="1000" aria-pressed="false">1000</button>
+      </div>
+      <button type="button" class="join" id="join">+1 checks in</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="lobby-page" aria-labelledby="match-title">
+  <section id="match-lobby" aria-labelledby="match-title" class="match-lobby is-stage">
+    <div class="lobby-stage">
+      <div class="lobby-scene" data-lobby-scene>
+        <picture class="lobby-plate">
+          <source media="(max-width: 720px)" type="image/avif" srcset="static/hero/lobby-phone.avif">
+          <source media="(max-width: 720px)" srcset="static/hero/lobby-phone.jpg">
+          <source type="image/avif" srcset="static/hero/lobby.avif">
+          <img src="static/hero/lobby.jpg" alt="" width="1920" height="1080" decoding="async">
+        </picture>
+        <ul id="match-roster" class="match-roster lobby-lineup" aria-label="Checked-in bots" hidden></ul>
+      </div>
+      <div class="lobby-copy">
+        <header>
+          <h1 id="match-title" class="lobby-title">Ranked lobby</h1>
+          <p id="match-date">Sunday 29 November 2026 at 19:00 CET</p>
+        </header>
+        <p id="match-status" role="status">Check-in is open. Start your bot before the scheduled start.</p>
+        <p id="match-count">50 bots checked in</p>
+        <div id="match-command">
+          <p>Join from your bot folder.</p>
+          <pre><code>grocerybot ranked</code></pre>
+        </div>
+        <p class="preview-note">Preview with example players. Hover a bot to see its name, click to poke it. Your bot wears the red tag.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { createLobbyStage } from './lobby-stage.js';
+
+const section = document.getElementById('match-lobby');
+const stage = createLobbyStage(section);
+const roster = document.getElementById('match-roster');
+const count = document.getElementById('match-count');
+
+// Example players, the same every time the page opens.
+let seed = 20261129;
+const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const pick = list => list[Math.floor(rand() * list.length)];
+const COLOURS = ['red', 'red', 'red', 'ink', 'leaf', 'milk', 'carrot', 'plum', 'lemon', 'oat'];
+const EYES = ['dots', 'dots', 'happy', 'wink', 'visor', 'sleepy'];
+const FIRST = ['Aisle', 'Basket', 'Cart', 'Checkout', 'Dairy', 'Express', 'Freezer', 'Fresh', 'Lemon', 'Oat', 'Pantry', 'Produce', 'Shelf', 'Turbo', 'Bakery', 'Fjord', 'Brunost', 'Kanelbolle', 'Rapid', 'Night'];
+const LAST = ['Pilot', 'Runner', 'Picker', 'Express', 'Hauler', 'Bot', 'Courier', 'Scout', 'Wizard', 'Rocket', 'Sprinter', 'Boss', 'Buddy', 'Dasher', 'Stacker'];
+const people = Array.from({ length: 1001 }, (_, i) => i === 0
+  ? { id: 0, name: 'Your Grocery Bot', owner: 'You', me: true, look: { color: 'red', eyes: 'happy' } }
+  : { id: i, name: `${pick(FIRST)} ${pick(LAST)} ${i}`, owner: '', me: false, look: { color: pick(COLOURS), eyes: pick(EYES) } });
+
+// Same markup as match-lobby.js renderRoster: the bot, the name and the owner line.
+const entries = [];
+function setCount(n) {
+  while (entries.length > n) {
+    const entry = entries.pop();
+    entry.bot.destroy?.();
+    entry.node.remove();
+  }
+  const frag = document.createDocumentFragment();
+  while (entries.length < n) {
+    const person = people[entries.length];
+    const bot = stage.makeBot(person.look, person.name);
+    const name = document.createElement('strong');
+    name.textContent = person.name;
+    const owner = document.createElement('small');
+    owner.textContent = person.owner;
+    const node = document.createElement('li');
+    node.append(bot, name, owner);
+    node.classList.toggle('is-me', person.me);
+    frag.append(node);
+    entries.push({ node, bot });
+  }
+  roster.append(frag);
+  roster.hidden = !roster.childElementCount;
+  count.textContent = `${n} ${n === 1 ? 'bot' : 'bots'} checked in`;
+  for (const button of document.querySelectorAll('#counts button')) button.setAttribute('aria-pressed', String(Number(button.dataset.n) === n));
+  document.getElementById('join').disabled = n >= people.length;
+}
+
+document.getElementById('counts').addEventListener('click', e => {
+  const button = e.target.closest('button[data-n]');
+  if (button) setCount(Number(button.dataset.n));
+});
+document.getElementById('join').addEventListener('click', () => setCount(Math.min(people.length, entries.length + 1)));
+setCount(50);
+</script>
+</body>
+</html>
