@@ -1,7 +1,13 @@
-// A match at its start, for the big screen of its stand: the town's game map as the game shows it
-// before the first order (water, parks, the roads, the homes waiting for their groceries and the
-// shops), drawn from the town's data (game-map.json and shop-sites.json, coordinates in degrees
-// times 1e5). Drawn once per town into a picture (an object URL); null if the town's data is missing.
+// PLACEHOLDER. This picture only stands in for how the big screens will really look. It is NOT the
+// match: it is drawn here from the town's static data, not from the game, so it shows no trucks, no
+// players and none of the match's own state, and its colours and markers only roughly follow the game
+// view. The real screen should show the match itself at its start (a frame from the game's own
+// renderer or replay, or a still the server makes when the match starts); replace matchStart() then.
+//
+// What it draws: the town's game map before the first order (water, parks, the roads, the homes
+// waiting for their groceries and the shops) from game-map.json and shop-sites.json (coordinates in
+// degrees times 1e5), once per town, into a picture (an object URL); null if the town's data is
+// missing.
 
 const cache = new Map();
 
@@ -14,6 +20,7 @@ export function matchStart(base, town, { width = 960, height = 540 } = {}) {
 
 const json = url => fetch(url).then(res => (res.ok ? res.json() : null)).catch(() => null);
 
+// PLACEHOLDER drawing (see the top of this file): an approximation from static town data.
 async function draw(base, town, W, H) {
   const [map, shops] = await Promise.all([json(`${base}${town}/game-map.json`), json(`${base}${town}/shop-sites.json`)]);
   if (!map?.bounds) return null;

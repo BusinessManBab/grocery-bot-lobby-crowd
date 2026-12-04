@@ -1,10 +1,10 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours } from './lobby-march.js?v=16';
-import { createMarchView } from './lobby-march-view.js?v=16';
-import { createStandsUI } from './lobby-stands.js?v=16';
-import { matchStart } from './lobby-minimap.js?v=16';
+import { assignPlaces, honours } from './lobby-march.js?v=17';
+import { createMarchView } from './lobby-march-view.js?v=17';
+import { createStandsUI } from './lobby-stands.js?v=17';
+import { matchStart } from './lobby-minimap.js?v=17';
 
 const ASSETS = 'static/hero/';
 // The launch page's picture of a town, by its name (Bodø -> bodo); null for towns without one.
@@ -14,6 +14,7 @@ const townArt = name => {
   return ART.has(slug) ? `${ASSETS.replace('hero/', 'launch/')}${slug}.svg` : null;
 };
 // The towns' game data (game-map.json and friends), for the match-start pictures on the big screens.
+// PLACEHOLDER: those pictures (lobby-minimap.js) only stand in for the real match on the screens.
 const TOWNS = ASSETS.replace('static/hero/', 'data/towns/');
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
 

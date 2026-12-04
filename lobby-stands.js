@@ -71,7 +71,8 @@ export function createStandsUI(scene, { reduced = false, art = () => null, start
     c.action.setAttribute('aria-label', `${watch}: ${name}, game ${game.code}`);
     c.live.hidden = finished || !open;
     c.node.classList.toggle('is-mine', game.code === mine);
-    // The match at its start (the town's game map), with the town's picture until that is drawn.
+    // The match at its start, with the town's picture until that is drawn. PLACEHOLDER: `start` is
+    // lobby-minimap.js, a stand-in drawn from static town data, not the real match (see that file).
     if (!c.drawn || c.town !== game.town) {
       c.drawn = true;
       c.town = game.town;

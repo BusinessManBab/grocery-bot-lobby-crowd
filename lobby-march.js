@@ -174,12 +174,13 @@ export function capacity(n) {
 export const FRONT_ROWS = 3;
 export const frontPlaces = () => Array.from({ length: FRONT_ROWS }, (_, r) => rowSize(r + 1)).reduce((a, b) => a + b, 0);
 
-// Places for the bots behind you (`keys`, in roster order, `ratings` alongside): the front rows by
-// rating; everyone else keeps their place (`held`) while it is inside the march for this crowd, and
-// newcomers, bots pushed out of the front rows and anyone past the end of a shrinking march take the
-// front-most free places. So a join or a leave only moves bots into or out of the front rows.
+// Places for the bots behind you (`keys`, in roster order, `ratings` alongside). The front rows (the
+// podium spots) go to the best ratings, best first. Everyone else keeps their place (`held`): a bot
+// that checks in late takes a place at the very back and stays there (only a bot rated into the front
+// rows walks up), and a bot pushed out of the front rows takes the first free place behind them.
+// Places left empty by bots that leave stay empty: nobody is moved up to fill them.
 export function assignPlaces(held, keys, ratings = []) {
-  const cap = capacity(keys.length), F = Math.min(frontPlaces(), keys.length);
+  const F = Math.min(frontPlaces(), keys.length);
   const score = i => (typeof ratings[i] === 'number' && Number.isFinite(ratings[i]) ? ratings[i] : -Infinity);
   const best = keys.map((key, i) => i).sort((a, b) => score(b) - score(a) || a - b).slice(0, F);
   const places = new Map(), taken = new Set();
@@ -187,14 +188,20 @@ export function assignPlaces(held, keys, ratings = []) {
   for (const key of keys) {
     if (places.has(key)) continue;
     const p = held.get(key);
-    if (p !== undefined && p > F && p <= cap && !taken.has(p)) { places.set(key, p); taken.add(p); }
+    if (p !== undefined && p > F && !taken.has(p)) { places.set(key, p); taken.add(p); }
   }
   let free = F + 1;
   for (const key of keys) {
-    if (places.has(key)) continue;
+    if (places.has(key) || !held.has(key)) continue;
     while (taken.has(free)) free++;
     places.set(key, free);
     taken.add(free);
+  }
+  let back = Math.max(F, ...taken);
+  for (const key of keys) {
+    if (places.has(key)) continue;
+    places.set(key, ++back);
+    taken.add(back);
   }
   return places;
 }

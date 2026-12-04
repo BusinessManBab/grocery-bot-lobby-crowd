@@ -1,5 +1,5 @@
 import { COLORS } from './looks.js';
-import { BOT, DESIGN, HQ, LEAVE, WALKER, frontPlaces, hopAt, laneRoute, spawnBack, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=16';
+import { BOT, DESIGN, HQ, LEAVE, WALKER, frontPlaces, hopAt, laneRoute, spawnBack, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=17';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -702,15 +702,16 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       }
     }
   }
-  // Northern lights over the city, slowly moving: three ribbons of green and teal light.
-  function drawAurora(now) {
+  // Northern lights, slowly moving: three ribbons of green and teal light far off in the sky, `at`
+  // metres along the road (ahead of the march over the hill, or behind the stands over the city).
+  function drawAurora(now, at = -950) {
     const t = reduced ? 0 : now;
     light(g, () => {
       for (let k = 0; k < 3; k++) {
         const top = [], bottom = [];
         for (let i = 0; i <= 48; i++) {
           const x = -900 + i * 37.5, base = 150 + 45 * k + 32 * Math.sin(i * .23 + t * .35 + k * 2.1), tall = 95 + 35 * Math.sin(i * .17 - t * .27 + k);
-          const a = P([x, -950, base]), b = P([x, -950, base + tall]);
+          const a = P([x, at, base]), b = P([x, at, base + tall]);
           if (a.depth < 1) continue;
           bottom.push(a);
           top.push(b);
@@ -731,6 +732,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     for (let y = Math.floor(back / dash) * dash + shift; y < 260; y += dash) strip(g, -.08, .08, y, y + 1.8, 'rgba(244, 236, 226, .55)', .02);
     // The stands at the end of the road, from the start of the round, under the northern lights.
     if (dist !== null) { drawAurora(clock()); drawStands(dist); }
+    else drawAurora(clock(), 950);
     // Street lamps both sides, moving past with the march.
     const gap = 16, lamps = [], lshift = ((travel % gap) + gap) % gap;
     for (let y = Math.floor(back / gap) * gap + lshift; y < 220; y += gap) {
@@ -754,6 +756,23 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
         g.fillStyle = 'rgba(255, 214, 150, .07)';
         polygon(g, pool);
         g.fill();
+      });
+    }
+    // Strings of party lights across the road from each pair of lamps, sagging a little, moving past
+    // with the march: warm white, red and amber bulbs.
+    const bulbs = ['rgba(255, 244, 222, .95)', 'rgba(255, 70, 90, .95)', 'rgba(255, 190, 90, .95)'];
+    for (const y of new Set(lamps.map(l => l[1]))) {
+      const z = ground(y) + 4.55, reach = ROAD.half + .5;
+      const r = px(.32, [0, y, z]);
+      if (r < .8) continue;
+      light(g, () => {
+        for (let i = 0; i <= 14; i++) {
+          const x = -reach + 2 * reach * i / 14, sag = .9 * (1 - (x / reach) ** 2), q = P([x, y, z - sag]);
+          if (q.depth < .5) continue;
+          g.drawImage(glow(), q.x - r * 2.2, q.y - r * 2.2, r * 4.4, r * 4.4);
+          g.fillStyle = bulbs[(i + Math.round(y / 16)) % bulbs.length];
+          g.fillRect(q.x - r * .45, q.y - r * .45, r * .9, r * .9);
+        }
       });
     }
   }
