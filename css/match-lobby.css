@@ -223,7 +223,7 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-screen[hidden] { display: none; }
 .lobby-screen.is-mine { box-shadow: 0 0 calc(var(--sw, 600px) * .1) rgba(232, 37, 63, .4); }
 .lobby-screen-live { position: absolute; top: calc(var(--sw, 600px) * .03); left: calc(var(--sw, 600px) * .03); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #c8102e; font-size: clamp(10px, calc(var(--sw, 600px) * .02), 13px); font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
-.lobby-screen-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: lobby-live 1.6s ease-in-out infinite; }
+.lobby-screen-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
 .lobby-screen-live[hidden] { display: none; }
 .lobby-screen-info { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
 .lobby-screen-map { margin: 0; font-size: clamp(16px, calc(var(--sw, 600px) * .07), 48px); font-weight: 900; line-height: 1; letter-spacing: -.01em; text-shadow: 0 2px 14px rgba(0, 0, 0, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,5 +1,5 @@
 import { COLORS } from './looks.js';
-import { BOT, DESIGN, HQ, LEAVE, WALKER, frontPlaces, hopAt, laneRoute, spawnBack, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=17';
+import { BACK_XS, BOT, DESIGN, HQ, LEAVE, WALKER, frontPlaces, hopAt, laneRoute, spawnBack, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=18';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -321,13 +321,18 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       const span = Math.min(3, .15 + arrivals.length * .06);
       arrivals.forEach((bot, i) => { bot.spawnT = now + .25 + (arrivals.length > 1 ? span * i / (arrivals.length - 1) : 0); });
     } else {
-      // At the back, one behind the other in the left lane, then up the lane to their places.
+      // Late joiners drop into their own places, which are at the back. A bot rated into the front
+      // rows appears just behind the last row, anywhere across the road (each at its own spot), and
+      // walks up the lane to the front.
       const last = Math.max(0, ...entries.map(e => (e.place ? slot(e.place).row : 0)));
+      const first = Math.floor(noise(Math.round(now * 10), 91) * BACK_XS.length);
+      let k = 0;
       arrivals.forEach((bot, i) => {
-        const at = spawnBack(last + i * 1.1);
         bot.spawnT = now + .25 + i * .3;
-        bot.route = { path: laneRoute(at, bot.me ? [0, 0] : [slot(bot.place).x, slot(bot.place).y]), t0: bot.spawnT + SPAWN * .75 };
-        if (bot.place <= frontPlaces()) front = Math.max(front, bot.route.t0 + bot.route.path.length / WALKER);
+        if (bot.me || bot.place > frontPlaces()) return;
+        const at = spawnBack(last, BACK_XS[(first + k++) % BACK_XS.length]);
+        bot.route = { path: laneRoute(at, [slot(bot.place).x, slot(bot.place).y]), t0: bot.spawnT + SPAWN * .75 };
+        front = Math.max(front, bot.route.t0 + bot.route.path.length / WALKER);
       });
     }
     // Bots changing place walk there by the lanes; out of the front rows they wait for their successor.
@@ -748,9 +753,11 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       g.beginPath(); g.moveTo(foot.x, foot.y); g.lineTo(head.x, head.y); g.stroke();
       const arm = P([x - Math.sign(x) * .9, y, z + 4.6]);
       g.beginPath(); g.moveTo(head.x, head.y); g.lineTo(arm.x, arm.y); g.stroke();
-      const r = px(1.6, [x, y, z]);
-      if (r < 1.5) continue;
+      // Lamps fade in far down the road and out right by the camera: nothing pops on or off.
+      const r = px(1.6, [x, y, z]), fade = clamp((r - 1.5) / 3, 0, 1) * clamp((220 - y) / 60, 0, 1) * clamp((arm.depth - 2) / 6, 0, 1);
+      if (fade <= 0) continue;
       light(g, () => {
+        g.globalAlpha = fade;
         g.drawImage(glow(), arm.x - r, arm.y - r, 2 * r, 2 * r);
         const pool = circle(x - Math.sign(x) * 1.4, y, z + .02, 2.4, 16);
         g.fillStyle = 'rgba(255, 214, 150, .07)';
@@ -759,18 +766,20 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       });
     }
     // Strings of party lights across the road from each pair of lamps, sagging a little, moving past
-    // with the march: warm white, red and amber bulbs.
+    // with the march (only in the waiting room): warm white, red and amber bulbs. Steady: every bulb
+    // keeps its colour (by its string, not by where it is), and strings fade in and out with distance.
     const bulbs = ['rgba(255, 244, 222, .95)', 'rgba(255, 70, 90, .95)', 'rgba(255, 190, 90, .95)'];
-    for (const y of new Set(lamps.map(l => l[1]))) {
-      const z = ground(y) + 4.55, reach = ROAD.half + .5;
-      const r = px(.32, [0, y, z]);
-      if (r < .8) continue;
+    for (const y of mode === 'march' ? new Set(lamps.map(l => l[1])) : []) {
+      const z = ground(y) + 4.55, reach = ROAD.half + .5, n = Math.round((y - travel) / gap);
+      const r = px(.32, [0, y, z]), fade = clamp((r - .8) / 1.2, 0, 1) * clamp((220 - y) / 60, 0, 1) * clamp((P([0, y, z]).depth - 3) / 6, 0, 1);
+      if (fade <= 0) continue;
       light(g, () => {
+        g.globalAlpha = fade;
         for (let i = 0; i <= 14; i++) {
           const x = -reach + 2 * reach * i / 14, sag = .9 * (1 - (x / reach) ** 2), q = P([x, y, z - sag]);
           if (q.depth < .5) continue;
           g.drawImage(glow(), q.x - r * 2.2, q.y - r * 2.2, r * 4.4, r * 4.4);
-          g.fillStyle = bulbs[(i + Math.round(y / 16)) % bulbs.length];
+          g.fillStyle = bulbs[(((i + n) % bulbs.length) + bulbs.length) % bulbs.length];
           g.fillRect(q.x - r * .45, q.y - r * .45, r * .9, r * .9);
         }
       });

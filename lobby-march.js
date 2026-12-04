@@ -155,10 +155,12 @@ export function laneRoute([x0, y0], [x1, y1]) {
     },
   };
 }
-// Walking pace along a lane, metres a second, and where a newcomer appears: at the back of the march,
-// in the lane it will walk up.
+// Walking pace along a lane, metres a second, and where a newcomer rated into the front rows appears:
+// just behind the last row, at one of BACK_XS across the road (each newcomer of a batch at its own),
+// before it walks up the lane. Everyone else joining late drops straight into their place at the back.
 export const WALKER = 7;
-export const spawnBack = (lastRow, side = -1) => [side * LANE, lastRow * ROAD.row + 2];
+export const BACK_XS = [-3.75, 3.75, -2.25, 2.25, -.75, .75];
+export const spawnBack = (lastRow, x = 0) => [x, lastRow * ROAD.row + 1.2];
 
 // How many places the march has for n bots behind you: every row that any of them needs, in full.
 export function capacity(n) {

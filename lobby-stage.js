@@ -1,10 +1,10 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours } from './lobby-march.js?v=17';
-import { createMarchView } from './lobby-march-view.js?v=17';
-import { createStandsUI } from './lobby-stands.js?v=17';
-import { matchStart } from './lobby-minimap.js?v=17';
+import { assignPlaces, honours } from './lobby-march.js?v=18';
+import { createMarchView } from './lobby-march-view.js?v=18';
+import { createStandsUI } from './lobby-stands.js?v=18';
+import { matchStart } from './lobby-minimap.js?v=18';
 
 const ASSETS = 'static/hero/';
 // The launch page's picture of a town, by its name (Bodø -> bodo); null for towns without one.
