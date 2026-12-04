@@ -1,17 +1,18 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours, hqWall } from './lobby-march.js?v=7';
-import { createMarchView } from './lobby-march-view.js?v=7';
-import { createHqScreens } from './lobby-hq.js?v=7';
+import { assignPlaces, honours, room } from './lobby-march.js?v=8';
+import { createMarchView } from './lobby-march-view.js?v=8';
+import { createHqScreens } from './lobby-hq.js?v=8';
 
 const ASSETS = 'static/hero/';
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
 
 // The lobby stage (lobby-march.js). While check-in is open your bot stands in front on a road and
-// everyone else who checked in marches behind it, each newcomer dropped in by a portal. When the
-// round starts the others beam off to their games, the camera swings round behind your bot and it
-// walks up the road to the HQ, whose wall shows every game of the round; your bot looks at yours.
+// everyone else who checked in marches behind it, the best-rated closest, each newcomer dropped in by
+// a portal. When the round starts the others beam off to their games, the camera swings round behind
+// your bot and it walks up the road and into the HQ, where it sits down in front of a wall of screens,
+// one per game of the round, and keeps looking at yours.
 export function createLobbyStage(section) {
   const scene = section.querySelector('[data-lobby-scene]');
   const lineup = section.querySelector('#match-roster');
@@ -54,7 +55,7 @@ export function createLobbyStage(section) {
       if (view.mode === 'march') view.start({ direct: !marched });
       // Only your bot stays (it keeps the key it had in the waiting room).
       view.update(match.me ? [{ key: 'me', look: match.me.look, me: true, place: 0, rank: 0, rating: null, label: () => ({ name: match.me.name, owner: 'You' }) }] : []);
-      screens.place(hqWall({ ...r, left: 0, width: box.width }));
+      screens.place(room(r, box.height).band);
       screens.set(match.games, match.mine);
       screens.show(true);
       return;
@@ -65,7 +66,9 @@ export function createLobbyStage(section) {
     const items = [...lineup.children].filter(li => !li.classList.contains('match-roster-more'));
     const ratings = items.map(rating), ranks = honours(ratings);
     const isMe = li => li.classList.contains('is-me');
-    places = assignPlaces(places, items.filter(li => !isMe(li)));
+    const others = items.filter(li => !isMe(li));
+    // The best-rated bots march right behind you.
+    places = assignPlaces(places, others, others.map(rating));
     view.update(items.map((li, i) => ({
       key: isMe(li) ? 'me' : li, look: li.querySelector('.gbot-slot')?.look || cleanLook(null), me: isMe(li),
       place: isMe(li) ? 0 : places.get(li), rank: ranks[i], rating: ratings[i], label: () => label(li),

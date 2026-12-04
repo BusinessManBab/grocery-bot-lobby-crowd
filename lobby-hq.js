@@ -1,9 +1,19 @@
-// The game screens on the HQ's wall once the round has started: one per game, with its map, a link to
-// watch it and its id. They scroll side to side (swipe, drag the scrollbar, wheel, arrow keys or the
-// arrow buttons) and snap one to the middle; screens off to the side tilt away like a curved wall.
-// Your game starts in the middle, and `onMove` reports where it is so your bot can keep looking at it.
+// The game screens inside the HQ once the round has started: one per game, with its map, a link to
+// watch it and its id. They are big (about SHOWN across) and scroll side to side with the arrows either
+// side, a touchpad or scroll wheel, a swipe or the arrow keys, snapping one to the middle; the outer
+// ones turn in a little, like a curved wall. Your game starts in the middle, and `onMove` reports
+// where it is so your bot can keep looking at it.
+
+export const SHOWN = 3.5, GAP = 16;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// Screen size for a wall `width` x `height` px: SHOWN across (never narrower than 160 px, so a phone
+// shows one or two), at most as tall as the wall, a little wider than tall.
+export function cardSize(width, height) {
+  const w = clamp((width - GAP * (SHOWN - 1)) / SHOWN, 160, 420);
+  return { w, h: Math.min(height - 8, w * .8) };
+}
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -90,8 +100,8 @@ export function createHqScreens(scene, { reduced = false, onMove = () => {} } = 
       const r = c.node.getBoundingClientRect();
       const d = (r.left + r.width / 2 - mid) / Math.max(1, r.width);
       if (!reduced) {
-        c.node.style.transform = `perspective(1100px) rotateY(${clamp(-d * 22, -42, 42).toFixed(1)}deg) scale(${(1 - Math.min(Math.abs(d), 2.5) * .08).toFixed(3)})`;
-        c.node.style.opacity = (1 - Math.min(Math.abs(d), 3) * .16).toFixed(3);
+        c.node.style.transform = `perspective(1400px) rotateY(${clamp(-d * 9, -18, 18).toFixed(1)}deg) scale(${(1 - Math.min(Math.abs(d), 3) * .03).toFixed(3)})`;
+        c.node.style.opacity = (1 - Math.min(Math.abs(d), 4) * .1).toFixed(3);
       }
       if (code === mine) yours = r.left + r.width / 2 - scene.getBoundingClientRect().left;
     }
@@ -110,9 +120,10 @@ export function createHqScreens(scene, { reduced = false, onMove = () => {} } = 
     e.preventDefault();
     strip.scrollBy({ left: e.deltaY, behavior: 'auto' });
   }, { passive: false });
+  // One game per click.
   const step = dir => {
     const first = cards.values().next().value;
-    strip.scrollBy({ left: dir * (first ? first.node.offsetWidth + 16 : strip.clientWidth * .6), behavior: reduced ? 'auto' : 'smooth' });
+    strip.scrollBy({ left: dir * (first ? first.node.offsetWidth + GAP : strip.clientWidth * .6), behavior: reduced ? 'auto' : 'smooth' });
   };
   prev.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
@@ -121,10 +132,14 @@ export function createHqScreens(scene, { reduced = false, onMove = () => {} } = 
     el: wrap,
     set,
     centre,
-    // Put the strip over the HQ's screen wall ({ top, bottom } in scene px).
-    place({ top, bottom }) {
-      wrap.style.top = `${Math.max(0, top).toFixed(1)}px`;
-      wrap.style.height = `${Math.max(120, bottom - top).toFixed(1)}px`;
+    // Put the screens on the screen wall ({ top, bottom, left, width } in scene px), sized so about
+    // SHOWN of them fit across.
+    place({ top, bottom, left, width }) {
+      const height = Math.max(120, bottom - top), card = cardSize(width, height);
+      Object.assign(wrap.style, { top: `${Math.max(0, top).toFixed(1)}px`, height: `${height.toFixed(1)}px`, left: `${left.toFixed(1)}px`, width: `${width.toFixed(1)}px` });
+      wrap.style.setProperty('--card-w', `${card.w.toFixed(1)}px`);
+      wrap.style.setProperty('--card-h', `${card.h.toFixed(1)}px`);
+      wrap.style.setProperty('--pad', `${((width - card.w) / 2).toFixed(1)}px`);
       schedule();
     },
     show(on) {

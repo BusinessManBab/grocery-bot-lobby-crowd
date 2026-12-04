@@ -7,11 +7,19 @@
 // World: x across the road, y along it (away from the lobby camera), z up, metres. A bot at size 1
 // is BOT.h tall; your bot is BOT.me times bigger.
 export const BOT = { h: 1, me: 1.12 };
+// Players pick a character shape, and shapes differ in size (public/static/grocery-bot.js SHAPES,
+// width x height): the sprite (a bean) is stretched to each shape's width and height.
+const SHAPE_SIZE = { bean: [23, 19.5], round: [21, 21], box: [22, 18.5], tall: [17, 24.5], dome: [25, 16.5] };
+export const shapeScale = shape => {
+  const [w, h] = SHAPE_SIZE[shape] || SHAPE_SIZE.bean;
+  return { x: w / SHAPE_SIZE.bean[0], y: h / SHAPE_SIZE.bean[1] };
+};
+export const SHAPES = Object.keys(SHAPE_SIZE);
 export const ROAD = { half: 5.2, row: 1.5, space: 1.5, max: 6, phases: 2, jitter: [0.12, 0.16] };
 // The lobby camera: level (no tilt, so lamp posts and the HQ stay upright), MARCH.height above the
 // road and MARCH.dist in front of your bot. Behind your bot for the HQ it is lower and closer.
 export const MARCH = { height: 2.75, dist: 6, lead: 0.3, feet: 0.95 };
-export const HQ = { height: 0.95, dist: 1.9, lead: 0.55, feet: 1.08, near: 16.5, far: 80, width: 64, tall: 12, wall: [3.6, 10.8] };
+export const HQ = { height: 0.95, dist: 1.9, lead: 0.55, feet: 1.08, far: 26, inside: -1.2, width: 64, tall: 12, wall: [3.6, 10.8] };
 // A portal: the rift opens RIFT metres above the spot, the bot drops out of it and lands.
 export const SPAWN = 1.5, LEAVE = 0.9, RIFT = 4.2, RIFT_ME = 3.3;
 
@@ -71,11 +79,6 @@ function frame(region, { height, dist, lead, feet }, yaw) {
 }
 export const marchView = region => frame(region, MARCH, 0);
 export const hqView = region => frame(region, HQ, Math.PI);
-// Where the HQ's screen wall is on screen once your bot has arrived (CSS px): the game screens go there.
-export function hqWall(region) {
-  const cam = orbit(hqView(region));
-  return { top: cam.project([0, -HQ.near, HQ.wall[1]]).y, bottom: cam.project([0, -HQ.near, HQ.wall[0]]).y };
-}
 
 // --- The march ----------------------------------------------------------------------------------
 // Row 0 is your bot alone. Row r holds min(ROAD.max, r + 1) bots, so the swarm opens up behind you
@@ -122,17 +125,27 @@ export function capacity(n) {
   return k;
 }
 
-// Places for the bots behind you (`keys`, in roster order): a bot keeps its place (`held`) while it is
-// inside the march for this crowd; newcomers, and anyone left past the end of a shrinking march, take
-// the front-most free places. So joins and leaves never move anybody else. Places count from 1.
-export function assignPlaces(held, keys) {
-  const cap = capacity(keys.length);
+// The best-rated bots stand closest to you: the first FRONT_ROWS rows behind you go to the best
+// ratings, best first (bots with no rating yet only fill them when there are too few rated ones).
+export const FRONT_ROWS = 3;
+export const frontPlaces = () => Array.from({ length: FRONT_ROWS }, (_, r) => rowSize(r + 1)).reduce((a, b) => a + b, 0);
+
+// Places for the bots behind you (`keys`, in roster order, `ratings` alongside): the front rows by
+// rating; everyone else keeps their place (`held`) while it is inside the march for this crowd, and
+// newcomers, bots pushed out of the front rows and anyone past the end of a shrinking march take the
+// front-most free places. So a join or a leave only moves bots into or out of the front rows.
+export function assignPlaces(held, keys, ratings = []) {
+  const cap = capacity(keys.length), F = Math.min(frontPlaces(), keys.length);
+  const score = i => (typeof ratings[i] === 'number' && Number.isFinite(ratings[i]) ? ratings[i] : -Infinity);
+  const best = keys.map((key, i) => i).sort((a, b) => score(b) - score(a) || a - b).slice(0, F);
   const places = new Map(), taken = new Set();
+  best.forEach((i, k) => { places.set(keys[i], k + 1); taken.add(k + 1); });
   for (const key of keys) {
+    if (places.has(key)) continue;
     const p = held.get(key);
-    if (p !== undefined && p >= 1 && p <= cap && !taken.has(p)) { places.set(key, p); taken.add(p); }
+    if (p !== undefined && p > F && p <= cap && !taken.has(p)) { places.set(key, p); taken.add(p); }
   }
-  let free = 1;
+  let free = F + 1;
   for (const key of keys) {
     if (places.has(key)) continue;
     while (taken.has(free)) free++;
@@ -142,14 +155,12 @@ export function assignPlaces(held, keys) {
   return places;
 }
 
-// The best-rated bots: rank 1-3 get a medal on their name tag, about one in twenty of the rest (at
-// most STARS) a gold star. 0 for everyone else and for bots with no rating yet; ties go to the roster.
-export const STARS = 7;
+// Medals for the three best-rated bots (0 for everyone else and for bots with no rating yet; ties go
+// to the roster order).
 export function honours(ratings) {
-  const places = 3 + Math.min(STARS, Math.round(ratings.length * 0.05));
   const ranks = ratings.map(() => 0);
   ratings.map((r, i) => [r, i]).filter(([r]) => typeof r === 'number' && Number.isFinite(r))
-    .sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, places)
+    .sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3)
     .forEach(([, i], k) => { ranks[i] = k + 1; });
   return ranks;
 }
@@ -193,12 +204,39 @@ export function beamOut(t, height = RIFT) {
 }
 
 // --- The start of the round -----------------------------------------------------------------------
-// Seconds: everyone else beams off to their games, the camera swings round behind your bot, then it
-// walks up the road until the HQ is HQ.near metres ahead and the screens light up.
-export const START = { beam: 1.4, swing: 2.4, walk: 3.6 };
+// Seconds: everyone else beams off to their games and the camera swings round behind your bot, which
+// walks up the road at a steady pace, closing in on the HQ the whole way, and in through its door. A
+// warm flash, and it is inside: it hops into its chair in the bottom left and the screens light up.
+export const START = { beam: 1.4, swing: 2.2, walk: 7, enter: 0.8, sit: 0.9 };
+const WALK0 = 0.5 + START.swing * 0.8, WALK1 = WALK0 + START.walk;
+export const START_END = WALK1 + 0.25 + START.sit + 0.1;
 export function startAt(t) {
   const swing = clamp((t - 0.5) / START.swing, 0, 1);
-  const walking = clamp((t - 0.5 - START.swing * 0.8) / START.walk, 0, 1);
-  // The HQ comes nearer fast at first and settles: the bot walks at PACE, the camera eases in.
-  return { swing: smooth(swing), hq: lerp(HQ.far, HQ.near, 1 - (1 - walking) ** 2), walking: walking > 0 && walking < 1, screens: clamp((walking - 0.85) / 0.15, 0, 1), done: walking >= 1 };
+  const w = clamp((t - WALK0) / START.walk, 0, 1);
+  // A gentle start, then a steady pace: distance covered grows linearly once under way.
+  const covered = (w < 0.12 ? w * w / 0.24 : w - 0.06) / 0.94;
+  const inside = smooth(clamp((t - (WALK1 - 0.35)) / START.enter, 0, 1));
+  return {
+    swing: smooth(swing),
+    hq: lerp(HQ.far, HQ.inside, covered),
+    walking: w > 0 && w < 1,
+    pace: (HQ.far - HQ.inside) / START.walk / 0.94,
+    inside,
+    flash: Math.sin(inside * Math.PI),
+    sit: smooth(clamp((t - (WALK1 + 0.25)) / START.sit, 0, 1)),
+    screens: clamp((t - (WALK1 + 0.45)) / 0.6, 0, 1),
+    done: t >= START_END,
+  };
+}
+
+// Inside the HQ: your bot sits in its chair in the bottom left of the region, seen from behind, and
+// the screens fill the band above it. `height` is the whole scene's height (the chair stands on its
+// bottom edge). Sizes are for a bean; shapes scale with shapeScale.
+export const ROOM = { lead: 0.42, x: 0.15, band: [0.05, 0.62], back: 0.26 };
+export function room(region, height) {
+  const tall = ROOM.lead * region.height * BOT.me;
+  return {
+    chair: { x: region.left + region.width * ROOM.x, y: height + 0.02 * region.height, tall },
+    band: { top: region.top + region.height * ROOM.band[0], bottom: region.top + region.height * ROOM.band[1], left: region.left, width: region.width },
+  };
 }
