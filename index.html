@@ -11,9 +11,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="css/site-base.css">
 <link rel="stylesheet" href="css/garage.css">
-<link rel="stylesheet" href="css/match-lobby.css?v=12">
+<link rel="stylesheet" href="css/match-lobby.css?v=13">
 <!-- The game's character design (public/static/grocery-bot.js), as on every grocerybot.no page. -->
-<script src="grocery-bot.js?v=12" defer></script>
+<script src="grocery-bot.js?v=13" defer></script>
 <style>
 /* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
 :root {
@@ -115,7 +115,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 </main>
 
 <script type="module">
-import { createLobbyStage } from './lobby-stage.js?v=12';
+import { createLobbyStage } from './lobby-stage.js?v=13';
 
 const section = document.getElementById('match-lobby');
 const stage = createLobbyStage(section);

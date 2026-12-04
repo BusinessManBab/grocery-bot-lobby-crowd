@@ -1,9 +1,9 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours, room } from './lobby-march.js?v=12';
-import { createMarchView } from './lobby-march-view.js?v=12';
-import { createHqScreens } from './lobby-hq.js?v=12';
+import { assignPlaces, honours, room } from './lobby-march.js?v=13';
+import { createMarchView } from './lobby-march-view.js?v=13';
+import { createHqScreens } from './lobby-hq.js?v=13';
 
 const ASSETS = 'static/hero/';
 // The launch page's picture of a town, by its name (Bodø -> bodo); null for towns without one.
@@ -74,7 +74,8 @@ export function createLobbyStage(section) {
       // Only your bot stays (it keeps the key it had in the waiting room).
       view.update(match.me ? [{ key: 'me', look: match.me.look, me: true, place: 0, rank: 0, rating: null, label: () => ({ name: match.me.name, owner: 'You' }) }] : []);
       screens.place(room(r, box.height).band);
-      screens.set(match.games, match.mine);
+      // Only games under way (or done): ones still waiting to start stay off the wall, except yours.
+      screens.set(match.games.filter(game => game.status !== 'queued' || game.code === match.mine), match.mine);
       screens.show(true);
       return;
     }
