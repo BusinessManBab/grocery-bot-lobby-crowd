@@ -1,9 +1,9 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours, room } from './lobby-march.js?v=8';
-import { createMarchView } from './lobby-march-view.js?v=8';
-import { createHqScreens } from './lobby-hq.js?v=8';
+import { assignPlaces, honours, room } from './lobby-march.js?v=9';
+import { createMarchView } from './lobby-march-view.js?v=9';
+import { createHqScreens } from './lobby-hq.js?v=9';
 
 const ASSETS = 'static/hero/';
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
@@ -23,7 +23,6 @@ export function createLobbyStage(section) {
   const B = META.bot;
   const view = scene ? createMarchView(scene, { meta: META, sprite, reduced }) : null;
   const screens = scene ? createHqScreens(scene, { reduced, onMove: x => view.setGaze(x) }) : null;
-  const copy = section.querySelector('.lobby-copy');
   let places = new Map(); // roster item -> place in the march, kept while it stays
   let match = null; // { status, games: [{ code, map, status, href }], mine, me: { look, name } }
   let marched = false; // the waiting room has been on screen (else the round starts with the walk)
@@ -32,12 +31,11 @@ export function createLobbyStage(section) {
   // match-lobby.js puts each bot's rating on its roster item (empty while it has none).
   const rating = li => (li.dataset.rating === '' || li.dataset.rating == null ? null : Number(li.dataset.rating));
 
-  // Where your bot and the march go (CSS px in the scene): right of the lobby copy on desktop, the
-  // whole picture on phones, where the copy sits below it.
+  // Where your bot, the march and the screens go (CSS px in the scene): the whole scene. On desktop
+  // the lobby copy floats over its left side, with the picture running on behind it.
   function region(box, phone) {
     const pad = phone ? 10 : 24;
-    const left = phone || !copy ? pad : Math.min(copy.getBoundingClientRect().right - box.left + pad, box.width * 0.55);
-    return { left, top: pad, width: Math.max(160, box.width - left - pad), height: Math.max(120, box.height - 2 * pad) };
+    return { left: pad, top: pad, width: Math.max(160, box.width - 2 * pad), height: Math.max(120, box.height - 2 * pad) };
   }
 
   function layout() {

@@ -7,19 +7,23 @@
 // World: x across the road, y along it (away from the lobby camera), z up, metres. A bot at size 1
 // is BOT.h tall; your bot is BOT.me times bigger.
 export const BOT = { h: 1, me: 1.12 };
-// Players pick a character shape, and shapes differ in size (public/static/grocery-bot.js SHAPES,
-// width x height): the sprite (a bean) is stretched to each shape's width and height.
-const SHAPE_SIZE = { bean: [23, 19.5], round: [21, 21], box: [22, 18.5], tall: [17, 24.5], dome: [25, 16.5] };
-export const shapeScale = shape => {
-  const [w, h] = SHAPE_SIZE[shape] || SHAPE_SIZE.bean;
-  return { x: w / SHAPE_SIZE.bean[0], y: h / SHAPE_SIZE.bean[1] };
-};
-export const SHAPES = Object.keys(SHAPE_SIZE);
+// Bots are drawn in the game's own character design (public/static/grocery-bot.js markup): the body
+// of the shape the player picked, standing on y = 0, with its basket on top, in design units. A bean
+// with its basket is 31 units: 1 m. Shapes differ in size; SHAPE_DESIGN copies their width, the top
+// of the body and the eye line from that file's SHAPES, and the basket handle rises HANDLE above it.
+export const DESIGN = { unit: 1 / 31, view: [-14, -38, 28, 40], handle: 11.9, gap: 4.2, eye: [4.7, 7], basket: 8.2 };
+const SHAPE_DESIGN = { bean: { w: 23, top: -19, eyes: -9 }, round: { w: 21, top: -20.5, eyes: -10 }, box: { w: 22, top: -18, eyes: -9 }, tall: { w: 17, top: -24, eyes: -12.5 }, dome: { w: 25, top: -16, eyes: -8 } };
+export const SHAPES = Object.keys(SHAPE_DESIGN);
+// A shape in design units: width, height to the top of the handle, the eye line and the body top.
+export function shapeOf(shape) {
+  const s = SHAPE_DESIGN[shape] || SHAPE_DESIGN.bean;
+  return { name: SHAPE_DESIGN[shape] ? shape : 'bean', w: s.w, h: -s.top + DESIGN.handle, eyes: -s.eyes, body: -s.top };
+}
 export const ROAD = { half: 5.2, row: 1.5, space: 1.5, max: 6, phases: 2, jitter: [0.12, 0.16] };
 // The lobby camera: level (no tilt, so lamp posts and the HQ stay upright), MARCH.height above the
 // road and MARCH.dist in front of your bot. Behind your bot for the HQ it is lower and closer.
 export const MARCH = { height: 2.75, dist: 6, lead: 0.3, feet: 0.95 };
-export const HQ = { height: 0.95, dist: 1.9, lead: 0.55, feet: 1.08, far: 26, inside: -1.2, width: 64, tall: 12, wall: [3.6, 10.8] };
+export const HQ = { height: 0.95, dist: 1.9, lead: 0.55, feet: 1.08, far: 14, inside: -1.2, width: 64, tall: 12, wall: [3.6, 10.8] };
 // A portal: the rift opens RIFT metres above the spot, the bot drops out of it and lands.
 export const SPAWN = 1.5, LEAVE = 0.9, RIFT = 4.2, RIFT_ME = 3.3;
 
@@ -205,9 +209,10 @@ export function beamOut(t, height = RIFT) {
 
 // --- The start of the round -----------------------------------------------------------------------
 // Seconds: everyone else beams off to their games and the camera swings round behind your bot, which
-// walks up the road at a steady pace, closing in on the HQ the whole way, and in through its door. A
-// warm flash, and it is inside: it hops into its chair in the bottom left and the screens light up.
-export const START = { beam: 1.4, swing: 2.2, walk: 7, enter: 0.8, sit: 0.9 };
+// hurries up the last stretch of road to the HQ at a steady pace, closing in the whole way, and in
+// through its door. A warm flash, and it is inside: it hops into its chair in the bottom left and the
+// screens light up.
+export const START = { beam: 1.1, swing: 1.6, walk: 2.4, enter: 0.7, sit: 0.8 };
 const WALK0 = 0.5 + START.swing * 0.8, WALK1 = WALK0 + START.walk;
 export const START_END = WALK1 + 0.25 + START.sit + 0.1;
 export function startAt(t) {
@@ -215,7 +220,7 @@ export function startAt(t) {
   const w = clamp((t - WALK0) / START.walk, 0, 1);
   // A gentle start, then a steady pace: distance covered grows linearly once under way.
   const covered = (w < 0.12 ? w * w / 0.24 : w - 0.06) / 0.94;
-  const inside = smooth(clamp((t - (WALK1 - 0.35)) / START.enter, 0, 1));
+  const inside = smooth(clamp((t - (WALK1 - 0.3)) / START.enter, 0, 1));
   return {
     swing: smooth(swing),
     hq: lerp(HQ.far, HQ.inside, covered),
@@ -231,8 +236,8 @@ export function startAt(t) {
 
 // Inside the HQ: your bot sits in its chair in the bottom left of the region, seen from behind, and
 // the screens fill the band above it. `height` is the whole scene's height (the chair stands on its
-// bottom edge). Sizes are for a bean; shapes scale with shapeScale.
-export const ROOM = { lead: 0.42, x: 0.15, band: [0.05, 0.62], back: 0.26 };
+// bottom edge). `tall` is a bean's height in px; other shapes are as tall as their design.
+export const ROOM = { lead: 0.42, x: 0.15, band: [0.05, 0.62], back: 0.3, width: 0.7 };
 export function room(region, height) {
   const tall = ROOM.lead * region.height * BOT.me;
   return {

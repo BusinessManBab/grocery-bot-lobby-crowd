@@ -1,10 +1,10 @@
 import { COLORS } from './looks.js';
-import { BOT, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeScale, slot, smooth, startAt, walk, world } from './lobby-march.js?v=8';
+import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=9';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
-// Bots are drawn from one baked sprite per colour (front and back) and a face sprite per expression,
-// stretched to each bot's shape, in one throttled loop that sleeps off screen; DOM name tags only for
+// Bots are drawn in the game's own character design (each player's shape and colour, front and back)
+// with an animated face, in one throttled loop that sleeps off screen; DOM name tags only for
 // you, the best-rated three and the bot under the pointer. Nothing jumps: bots arrive and leave by
 // portal and hop between places.
 
@@ -39,25 +39,7 @@ function eyeSpec(kind, state) {
   return sides;
 }
 
-export function createMarchView(scene, { meta, sprite, reduced = false }) {
-  const B = meta.bot;
-  const crop = B.crop;
-  const cw = crop[2] - crop[0], ch = crop[3] - crop[1];
-  const base = [B.base[0] - crop[0], B.base[1] - crop[1]];
-  const headY = B.head[1] - crop[1];
-  const heroPx = base[1] - headY;
-  const centres = B.eyes.map(e => [e.c[0] - crop[0], e.c[1] - crop[1]]);
-  const eyeH = Math.hypot(B.eyes[0].top[0] - B.eyes[0].bottom[0], B.eyes[0].top[1] - B.eyes[0].bottom[1]);
-  const u = eyeH / EYE.h * .88;
-  const mid = [(centres[0][0] + centres[1][0]) / 2, (centres[0][1] + centres[1][1]) / 2];
-  const halfGap = Math.hypot(centres[1][0] - centres[0][0], centres[1][1] - centres[0][1]) / 2 / u;
-  const face = { x: mid[0] - 10 * u, y: mid[1] - 6 * u, w: 20 * u, h: 12 * u };
-  const shadowBox = [B.shadow[0] - B.base[0], B.shadow[1] - B.base[1], B.shadow[2] - B.shadow[0], B.shadow[3] - B.shadow[1]];
-
-  // How wide the body is at the eyes, for the eye that peeks round the side of your bot seen from behind.
-  const eyeY = (B.eyes[0].c[1] + B.eyes[1].c[1]) / 2 - crop[1];
-  const sideAt = 0.4 * heroPx;
-
+export function createMarchView(scene, { reduced = false } = {}) {
   // The world under the game screens of the HQ (the stage puts those between), the bots over them.
   const layer = className => {
     const c = document.createElement('canvas');
@@ -77,46 +59,85 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   const ctx = fg.getContext('2d');
   const canvas = fg;
 
-  const images = new Map();
-  function image(url) {
-    let entry = images.get(url);
-    if (!entry) {
-      const img = new Image();
-      img.decoding = 'async';
-      entry = { img, ready: false };
-      img.onload = () => { entry.ready = true; bodies.clear(); request(); };
-      img.src = url;
-      images.set(url, entry);
-    }
-    return entry.ready ? entry.img : null;
-  }
-  // The lineup hands its bots over to this canvas mid-frame: have every sprite ready before that.
-  for (const colour of Object.keys(COLORS)) image(sprite('body', colour));
-  image(sprite('basket'));
-  image(sprite('shadow'));
-
-  // Sprites are baked at the resolution the biggest bot is drawn at, rounded up to limit rebakes.
-  let res = 0;
-  const bodies = new Map();
-  const faces = new Map();
+  // --- Sprites: the game's own character design, in design units (lobby-march.js DESIGN) ----------
+  // Bodies (the shape the player picked, in their colour, with the basket; no face) come from
+  // public/static/grocery-bot.js, baked once per shape and colour at the size the biggest bot is
+  // drawn at. The face is drawn on top and animated: eyes 4.7 x 7 either side of the middle, as there.
+  const [VX, VY, VW, VH] = DESIGN.view;
+  let res = 0; // canvas px per design unit
+  const svgs = new Map(), bodies = new Map(), backs = new Map(), faces = new Map();
   function bake(w, h) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(w * res));
     c.height = Math.max(1, Math.ceil(h * res));
     return c;
   }
-  function body(colour) {
-    let c = bodies.get(colour);
+  function svg(shape, colour) {
+    const key = `${shape}|${colour}`;
+    let entry = svgs.get(key);
+    // A plain body only until the design script has loaded.
+    if (entry && (entry.img || !globalThis.GroceryBot?.markup)) return entry;
+    if (entry) { bodies.delete(key); backs.delete(key); }
+    entry = { img: null, ready: false };
+    svgs.set(key, entry);
+    const markup = globalThis.GroceryBot?.markup?.({ shape, color: colour, back: true });
+    if (markup) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => { entry.ready = true; bodies.delete(key); backs.delete(key); request(); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VX} ${VY} ${VW} ${VH}" width="${VW * 8}" height="${VH * 8}">${markup}</svg>`);
+      entry.img = img;
+    } else entry.ready = true; // No design script on the page: a plain body and basket.
+    return entry;
+  }
+  function body(shape, colour) {
+    const key = `${shape.name}|${colour}`;
+    let c = bodies.get(key);
     if (c) return c;
-    const shell = image(sprite('body', colour)), basket = image(sprite('basket'));
-    if (!shell || !basket) return null;
-    c = bake(cw, ch);
-    const g = c.getContext('2d');
-    g.drawImage(shell, 0, 0, c.width, c.height);
-    g.drawImage(basket, 0, 0, c.width, c.height);
-    bodies.set(colour, c);
+    const entry = svg(shape.name, colour);
+    if (!entry.ready) return null;
+    c = bake(VW, VH);
+    const b = c.getContext('2d');
+    if (entry.img) b.drawImage(entry.img, 0, 0, c.width, c.height);
+    else {
+      b.setTransform(res, 0, 0, res, -VX * res, -VY * res);
+      b.fillStyle = COLORS[colour] || colour;
+      b.beginPath();
+      b.roundRect(-shape.w / 2, -shape.body, shape.w, shape.body, Math.min(shape.w, shape.body) * .45);
+      b.fill();
+      b.fillStyle = '#fff';
+      b.beginPath();
+      b.moveTo(-DESIGN.basket, -shape.body - 5.6); b.lineTo(DESIGN.basket, -shape.body - 5.6); b.lineTo(6.6, -shape.body + .9); b.lineTo(-6.6, -shape.body + .9);
+      b.closePath();
+      b.fill();
+    }
+    bodies.set(key, c);
     return c;
   }
+  // Your bot seen from behind: the same body mirrored (the light comes from the other side) with its
+  // lower half in shade.
+  function back(shape, colour) {
+    const key = `${shape.name}|${colour}`;
+    let c = backs.get(key);
+    if (c) return c;
+    const front = body(shape, colour);
+    if (!front) return null;
+    c = bake(VW, VH);
+    const b = c.getContext('2d');
+    b.translate(c.width, 0);
+    b.scale(-1, 1);
+    b.drawImage(front, 0, 0, c.width, c.height);
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.globalCompositeOperation = 'source-atop';
+    const shade = b.createLinearGradient(0, 0, 0, c.height);
+    shade.addColorStop(0, 'rgba(20, 8, 24, 0)'); shade.addColorStop(.55, 'rgba(20, 8, 24, .1)'); shade.addColorStop(1, 'rgba(20, 8, 24, .34)');
+    b.fillStyle = shade;
+    b.fillRect(0, 0, c.width, c.height);
+    backs.set(key, c);
+    return c;
+  }
+  // Faces, around the eye line: eyes either side of the middle.
+  const face = { x: -10, y: -6, w: 20, h: 12 };
   function faceSprite(kind, ink, state) {
     const key = `${kind}|${ink}|${state}`;
     let c = faces.get(key);
@@ -124,16 +145,15 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     c = bake(face.w, face.h);
     const g = c.getContext('2d');
     g.scale(res, res);
-    g.translate(mid[0] - face.x, mid[1] - face.y);
-    g.scale(u, u);
+    g.translate(-face.x, -face.y);
     g.shadowColor = 'rgba(42, 0, 8, .35)';
-    g.shadowOffsetY = .35 * u * res;
-    g.shadowBlur = .9 * u * res;
+    g.shadowOffsetY = .35 * res;
+    g.shadowBlur = .9 * res;
     eyeSpec(kind, state).forEach((s, i) => {
       if (!s.size) return;
       const side = i ? 1 : -1;
       g.save();
-      g.translate(kind === 'visor' ? s.x : side * halfGap + s.x, s.y);
+      g.translate(kind === 'visor' ? s.x : side * DESIGN.gap + s.x, s.y);
       g.scale(s.size, s.size);
       const { w, h } = s;
       const yT = -h / 2 + s.top * h, yB = h / 2;
@@ -178,27 +198,20 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     faces.set(key, c);
     return c;
   }
-
-  // Your bot seen from behind: the shell mirrored (the light comes from the other side) with its
-  // lower half in shade, no face.
-  const backs = new Map();
-  function back(colour) {
-    let c = backs.get(colour);
-    if (c) return c;
-    const front = body(colour);
-    if (!front) return null;
-    c = bake(cw, ch);
+  // A soft shadow under a bot, baked once.
+  let shadowSprite = null;
+  function shadow() {
+    if (shadowSprite) return shadowSprite;
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 32;
     const b = c.getContext('2d');
-    b.translate(c.width, 0);
-    b.scale(-1, 1);
-    b.drawImage(front, 0, 0, c.width, c.height);
-    b.setTransform(1, 0, 0, 1, 0, 0);
-    b.globalCompositeOperation = 'source-atop';
-    const shade = b.createLinearGradient(0, 0, 0, c.height);
-    shade.addColorStop(0, 'rgba(20, 8, 24, 0)'); shade.addColorStop(.55, 'rgba(20, 8, 24, .12)'); shade.addColorStop(1, 'rgba(20, 8, 24, .38)');
-    b.fillStyle = shade;
-    b.fillRect(0, 0, c.width, c.height);
-    backs.set(colour, c);
+    b.translate(48, 16);
+    b.scale(1, 1 / 3);
+    const grad = b.createRadialGradient(0, 0, 0, 0, 0, 46);
+    grad.addColorStop(0, 'rgba(10, 4, 14, .7)'); grad.addColorStop(1, 'rgba(10, 4, 14, 0)');
+    b.fillStyle = grad;
+    b.beginPath(); b.arc(0, 0, 46, 0, TAU); b.fill();
+    shadowSprite = c;
     return c;
   }
 
@@ -207,7 +220,6 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   let cam = null, camKey = '';
   const bots = new Map();
   let order = [];
-  let first = true; // bots already checked in when the lobby opens are marching; later ones come by portal
   let gazeX = null, look = 0; // HQ: where your game's screen is, and how far your bot has turned to it
   let pointer = null, gaze = null, hovered = null, pinned = null, pinnedUntil = 0;
   let raf = 0, lastDraw = 0, visible = true, dead = false, shown = false, hideTimer = 0;
@@ -228,7 +240,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
 
   function setRes(maxK) {
     if (!size) return;
-    const want = clamp(Math.ceil(maxK * 1.15 * size.dpr * 8) / 8, .125, 2);
+    const want = clamp(Math.ceil(maxK * 1.15 * size.dpr * 2) / 2, 1, 40);
     if (want > res || want < res / 2) {
       res = want;
       bodies.clear();
@@ -242,28 +254,34 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   function update(entries) {
     const now = clock();
     const keep = new Set(entries.map(e => e.key));
-    let gone = 0, fresh = 0;
+    let gone = 0;
+    const arrivals = [];
     for (const bot of bots.values()) if (!keep.has(bot.key) && !bot.leaveT) bot.leaveT = now + Math.min(.6, gone++ * .04);
     for (const entry of entries) {
       let bot = bots.get(entry.key);
       if (bot?.leaveT) bot.leaveT = 0;
       if (!bot) {
         bot = { key: entry.key, phase: Math.random() * 2, blinkAt: now + 1 + Math.random() * 4, blinkT: -1, hopT: -1, state: 'open', stateUntil: 0, tilt: (Math.random() - .5) * 6, spawnT: null, leaveT: 0 };
-        if (!reduced && mode === 'march' && (entry.me || !first)) bot.spawnT = now + (entry.me ? .25 : Math.min(2.4, fresh++ * .16));
+        if (!reduced && mode === 'march') arrivals.push(bot);
         bots.set(entry.key, bot);
       } else if (bot.place !== entry.place && !reduced) bot.from = { place: bot.place, t: now };
       bot.place = entry.place;
       bot.entry = entry;
-      bot.shape = shapeScale(entry.look?.shape);
+      bot.shape = shapeOf(entry.look?.shape);
       bot.me = Boolean(entry.me);
       bot.rank = entry.rank || 0;
     }
-    first = false;
+    // Everyone arrives by portal, nearest first: your bot, the best-rated right behind you, and the
+    // back of the march last.
+    arrivals.sort((a, b) => a.place - b.place);
+    const span = Math.min(3, .15 + arrivals.length * .06);
+    arrivals.forEach((bot, i) => { bot.spawnT = now + .25 + (arrivals.length > 1 ? span * i / (arrivals.length - 1) : 0); });
     request();
   }
 
   // The round has started: everyone else beams off to their game, the camera swings round behind your
-  // bot and it walks up the road to the HQ. `direct` (the page opened mid-round) skips to the walk.
+  // bot and it walks up the road into the HQ. `direct` (the page opened mid-round) goes straight to its
+  // chair inside.
   function start({ direct = false } = {}) {
     if (mode !== 'march') return;
     const now = clock();
@@ -321,8 +339,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     const size = bot.me ? BOT.me : 1;
     const q = cam.project([p[0], p[1], p[2] + lift]);
-    const K = cam.f * BOT.h * size / q.depth / heroPx;
-    const tall = heroPx * K;
+    const K = cam.f * DESIGN.unit * size / q.depth; // px per design unit
+    const tall = bot.shape.h * K;
     // Far bots fade into the evening haze rather than crowd the horizon.
     alpha *= 1 - clamp((q.depth - 40) / 150, 0, .82);
     let tilt = bot.tilt, sy = squash, bounce = 0;
@@ -331,7 +349,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
         // On the way to the HQ your bot strides out to keep up with the steady pace.
         const w = walk(bot.me && mode !== 'march' ? now * walkRate : now, bot.phase);
         tilt += 4.5 * w.sway;
-        bounce = w.bounce * .05 * tall * bot.shape.y;
+        bounce = w.bounce * .05 * tall;
         sy *= w.squash;
       } else sy *= 1 + .018 * Math.sin(now * TAU / 3.4 + bot.phase * 3);
       if (bot.hopT >= 0) {
@@ -345,7 +363,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     if (bot.me && mode !== 'march') tilt += look * 3;
     const turned = clamp((cam.view.yaw - .42 * Math.PI) / (.16 * Math.PI), 0, 1);
-    return { x: q.x, y: q.y, depth: q.depth, K, lift: bounce, alpha, tilt, sy, sx: 1 / Math.sqrt(Math.max(.6, sy)), world: p, air: lift, port, turned, sxs: bot.shape.x, sys: bot.shape.y };
+    return { x: q.x, y: q.y, depth: q.depth, K, lift: bounce, alpha, tilt, sy, sx: 1 / Math.sqrt(Math.max(.6, sy)), world: p, air: lift, port, turned };
   }
 
   function state(bot, now) {
@@ -601,24 +619,25 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   function seated(bot, now, s) {
     const { chair } = room(region, size.height);
     const end = orbit(hqView(region)), q = end.project([0, 0, 0]);
-    const K0 = end.f * BOT.h * BOT.me / q.depth / heroPx, K1 = chair.tall / heroPx, u = s.sit;
+    const K0 = end.f * DESIGN.unit * BOT.me / q.depth, K1 = chair.tall * DESIGN.unit, u = s.sit;
     const K = Math.exp(lerp(Math.log(K0), Math.log(K1), u));
     const hopUp = Math.sin(u * Math.PI) * .2 * region.height;
-    let sy = 1, tilt = -2.5 * u + look * 3;
+    let sy = 1;
+    const tilt = -2.5 * u + look * 3;
     if (!reduced) {
       if (u > .85 && u < 1) sy = 1 - .1 * Math.sin((u - .85) / .15 * Math.PI);
       if (u >= 1) sy = 1 + .015 * Math.sin(now * TAU / 3.6 + bot.phase * 3);
     }
     return { x: lerp(q.x, chair.x, u), y: lerp(q.y, chair.y, u), depth: 1, K, lift: hopUp, alpha: 1, tilt, sy, sx: 1 / Math.sqrt(Math.max(.6, sy)),
-      world: [0, 0, 0], air: 0, port: null, turned: 1, sxs: bot.shape.x, sys: bot.shape.y, chair: u };
+      world: [0, 0, 0], air: 0, port: null, turned: 1, seat: true };
   }
 
-  // A red gaming chair seen from behind: armrests either side and a low back over the lower part of
-  // the bot, low enough for the eye that peeks round its side. Sized to the bot's shape.
-  function drawChair(p, d) {
+  // A red gaming chair seen from behind: armrests either side and a back over the lower part of the
+  // bot, narrower than the bot so the eye that peeks round its side shows. Sized to the bot's shape.
+  function drawChair(shape, d) {
     // The chair stands in its place from the moment you are inside; the bot hops into it.
     const { chair } = room(region, size.height);
-    const W = .86 * chair.tall * p.sxs, back = ROOM.back * chair.tall * p.sys, cx = chair.x, cy = chair.y;
+    const k = chair.tall * DESIGN.unit, W = shape.w * k, back = ROOM.back * shape.h * k, cx = chair.x, cy = chair.y;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.globalAlpha = 1;
     for (const side of [-1, 1]) {
@@ -630,20 +649,20 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       ctx.fillStyle = 'rgba(255, 255, 255, .12)';
       ctx.fillRect(ax - W * .06, cy - back * 1.02, W * .12, Math.max(1, W * .02));
     }
-    const top = cy - back, left = cx - W * .56, width = W * 1.12;
+    const width = W * ROOM.width, left = cx - width / 2, top = cy - back;
     const fill = ctx.createLinearGradient(0, top, 0, cy + back * .4);
     fill.addColorStop(0, '#e0283f'); fill.addColorStop(.5, '#b30d28'); fill.addColorStop(1, '#6e0818');
     ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.roundRect(left, top, width, back * 1.4, [W * .2, W * .2, 0, 0]);
+    ctx.roundRect(left, top, width, back * 1.4, [W * .18, W * .18, 0, 0]);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255, 255, 255, .28)';
     ctx.lineWidth = Math.max(1, W * .015);
     ctx.beginPath();
-    ctx.roundRect(left + W * .02, top + W * .02, width - W * .04, back * 1.4, [W * .18, W * .18, 0, 0]);
+    ctx.roundRect(left + W * .02, top + W * .02, width - W * .04, back * 1.4, [W * .16, W * .16, 0, 0]);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(40, 0, 10, .35)';
-    for (const k of [-.18, .18]) { ctx.beginPath(); ctx.moveTo(cx + k * W, top + back * .25); ctx.lineTo(cx + k * W, cy + back * .4); ctx.stroke(); }
+    for (const f of [-.16, .16]) { ctx.beginPath(); ctx.moveTo(cx + f * W, top + back * .25); ctx.lineTo(cx + f * W, cy + back * .4); ctx.stroke(); }
   }
 
   // --- Portals ------------------------------------------------------------------------------------
@@ -651,6 +670,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   // where the bot lands.
   function drawPortal(p, port, me, now) {
     const [x, y, z] = p.world, top = z + (me ? RIFT_ME : RIFT), r = me ? 1.35 : 1.05;
+    // Far down the march a portal is a speck: skip it (a big crowd arrives with hundreds at once).
+    if (px(r, [x, y, top]) < 1.5) return;
     light(ctx, () => {
       if (port.ring !== null && port.ring !== undefined && port.ring < 1) {
         ctx.strokeStyle = `rgba(140, 225, 255, ${(.85 * (1 - port.ring)).toFixed(3)})`;
@@ -702,49 +723,49 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
 
   // --- Bots ---------------------------------------------------------------------------------------
+  // A bot's transform: its base at (x, y - lift), turned by its tilt, px per design unit K, squashed.
+  function place(p, d) {
+    const r = p.tilt * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r), a = p.K * p.sx, e = p.K * p.sy;
+    ctx.setTransform(cos * a * d, sin * a * d, -sin * e * d, cos * e * d, p.x * d, (p.y - p.lift) * d);
+  }
   function drawFront(bot, p, alpha, now, d) {
-    const look = bot.entry.look, sheet = body(look.color);
+    const look = bot.entry.look, sheet = body(bot.shape, look.color);
     if (!sheet) return false;
     ctx.globalAlpha = alpha;
-    const r = p.tilt * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r), a = p.K * p.sx * p.sxs, e = p.K * p.sy * p.sys;
-    ctx.setTransform(cos * a * d, sin * a * d, -sin * e * d, cos * e * d, p.x * d, (p.y - p.lift) * d);
-    ctx.drawImage(sheet, -base[0], -base[1], cw, ch);
+    place(p, d);
+    ctx.drawImage(sheet, VX, VY, VW, VH);
     const f = faceSprite(look.eyes, lightColour(look.color), state(bot, now));
     let gx = 0, gy = 0;
     if (gaze) {
       gx = clamp((gaze[0] - p.x) / 380, -1, 1);
-      gy = clamp((gaze[1] - (p.y - p.lift - (base[1] - mid[1]) * p.K)) / 300, -1, 1);
+      gy = clamp((gaze[1] - (p.y - p.lift - bot.shape.eyes * p.K)) / 300, -1, 1);
     } else if (!reduced) {
       gx = .55 * Math.sin(now * .37 + bot.phase * 5);
       gy = .3 * Math.sin(now * .23 + bot.phase * 3) - .1;
     }
-    // The face moves with the stretched body but keeps its own proportions.
-    const mx = mid[0] - base[0], my = mid[1] - base[1], m = p.K * Math.sqrt(p.sx * p.sxs * p.sy * p.sys);
-    const fx = p.x + cos * a * mx - sin * e * my, fy = p.y - p.lift + sin * a * mx + cos * e * my;
-    ctx.setTransform(cos * m * d, sin * m * d, -sin * m * d, cos * m * d, fx * d, fy * d);
-    ctx.drawImage(f, face.x - mid[0] + gx * 1.05 * u, face.y - mid[1] + gy * .9 * u, face.w, face.h);
+    ctx.drawImage(f, face.x + gx * 2.4, -bot.shape.eyes + face.y + gy * 1.6, face.w, face.h);
     return true;
   }
-  // Your bot from behind, its head turned `look` (-1 left .. 1 right) towards your game: one eye
-  // peeks round the side it turns to.
+  // Your bot from behind.
   function drawBack(bot, p, alpha, d) {
-    const colour = bot.entry.look.color, sheet = back(colour);
+    const sheet = back(bot.shape, bot.entry.look.color);
     if (!sheet) return false;
     ctx.globalAlpha = alpha;
-    const r = p.tilt * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r), a = p.K * p.sx * p.sxs, e = p.K * p.sy * p.sys;
-    ctx.setTransform(cos * a * d, sin * a * d, -sin * e * d, cos * e * d, p.x * d, (p.y - p.lift) * d);
-    ctx.drawImage(sheet, -base[0], -base[1], cw, ch);
-    const turn = Math.abs(look);
-    if (turn > .06) {
-      const side = Math.sign(look), ew = B.eyeWidth * (.25 + .35 * turn), eh = eyeH;
-      const x = side * (sideAt - ew * .55), y = eyeY - base[1];
-      ctx.globalAlpha = alpha * clamp((turn - .06) / .15, 0, 1);
-      ctx.fillStyle = lightColour(colour) ? INK : '#fbf8f3';
-      ctx.beginPath();
-      ctx.ellipse(x, y, ew / 2, eh / 2, 0, 0, TAU);
-      ctx.fill();
-    }
+    place(p, d);
+    ctx.drawImage(sheet, VX, VY, VW, VH);
     return true;
+  }
+  // Its head turned `look` (-1 left .. 1 right) towards your game: one eye peeks round that side.
+  function drawPeek(bot, p, alpha, d) {
+    const turn = Math.abs(look);
+    if (turn <= .06) return;
+    const side = Math.sign(look), ew = DESIGN.eye[0] * (.25 + .35 * turn), eh = DESIGN.eye[1];
+    place(p, d);
+    ctx.globalAlpha = alpha * clamp((turn - .06) / .15, 0, 1);
+    ctx.fillStyle = lightColour(bot.entry.look.color) ? INK : '#fbf8f3';
+    ctx.beginPath();
+    ctx.ellipse(side * (bot.shape.w / 2 - ew * .55 - .4), -bot.shape.eyes, ew / 2, eh / 2, 0, 0, TAU);
+    ctx.fill();
   }
 
   function draw(stamp) {
@@ -767,8 +788,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       hq = s.hq;
       if (s.walking) travel += lastHq - s.hq;
       lastHq = s.hq;
-      // A stride of 1.3 m at the walk's pace, against the march's STEP.
-      walkRate = STEP / (1.3 / s.pace);
+      // A stride of 1.6 m at the walk's pace, against the march's STEP.
+      walkRate = STEP / (1.6 / s.pace);
       // Past the door (under the flash) the picture is the room inside.
       if (s.inside >= .5) inside = s;
       if (s.done && mode === 'start') mode = 'hq';
@@ -810,26 +831,30 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     poses.sort((a, b) => b[1].depth - a[1].depth);
     order = poses.map(([bot]) => bot);
     setRes(Math.max(0, ...poses.map(([, p]) => p.K)));
-    const shadow = image(sprite('shadow'));
+    const shade = shadow();
     let loading = false;
     for (const [bot, p] of poses) {
       ctx.setTransform(d, 0, 0, d, 0, 0);
       if (p.port) drawPortal(p, p.port, bot.me, now);
       if (p.alpha <= .01) continue;
-      if (shadow) {
+      if (!p.seat) {
         const s = p.air ? cam.project(p.world) : p;
-        const k = p.air ? cam.f * BOT.h * (bot.me ? BOT.me : 1) / s.depth / heroPx : p.K;
-        ctx.globalAlpha = .42 * p.alpha * (1 - clamp(p.air / 3, 0, .8));
-        ctx.setTransform(k * p.sxs * d, 0, 0, k * d, s.x * d, s.y * d);
-        ctx.drawImage(shadow, shadowBox[0], shadowBox[1], shadowBox[2], shadowBox[3]);
+        const k = p.air ? cam.f * DESIGN.unit * (bot.me ? BOT.me : 1) / s.depth : p.K, w = bot.shape.w * 1.25;
+        ctx.globalAlpha = .55 * p.alpha * (1 - clamp(p.air / 3, 0, .8));
+        ctx.setTransform(k * d, 0, 0, k * d, s.x * d, s.y * d);
+        ctx.drawImage(shade, -w / 2, -w / 6, w, w / 3);
       }
       const front = 1 - p.turned;
       if (front > 0 && !drawFront(bot, p, p.alpha * front, now, d)) loading = true;
       if (p.turned > 0 && !drawBack(bot, p, p.alpha * p.turned, d)) loading = true;
+      if (p.turned > 0 && !p.seat) drawPeek(bot, p, p.alpha * p.turned, d);
     }
     // Your chair, over the lower part of your bot.
     const sitter = inside && poses.find(([bot]) => bot.me);
-    if (sitter) drawChair(sitter[1], d);
+    if (sitter) {
+      drawChair(sitter[0].shape, d);
+      drawPeek(sitter[0], sitter[1], 1, d);
+    }
     // The warm light of the doorway hides the cut from the road to the room.
     const flash = mode === 'march' ? 0 : startAt(now - startT).flash;
     if (flash > .005) {
@@ -903,7 +928,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       const p = byBot.get(bot);
       if (!p) continue;
       const tag = tagFor(bot, kind);
-      const top = p.y - p.lift - (base[1] - headY) * p.K * p.sy * p.sys;
+      const top = p.y - p.lift - bot.shape.h * p.K * p.sy;
       tag.style.transform = `translate(${p.x.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
       tag.style.zIndex = kind === 'peek' ? 3 : kind === 'me' ? 2 : 1;
       tag.style.opacity = p.alpha < 1 ? p.alpha.toFixed(2) : '';
@@ -917,9 +942,9 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       const bot = order[i];
       if (bot.spawnT !== null || bot.leaveT) continue;
       const p = pose(bot, now);
-      const top = p.y - p.lift - heroPx * p.K * p.sys;
+      const top = p.y - p.lift - bot.shape.h * p.K;
       if (y < top || y > p.y - p.lift + 2) continue;
-      if (Math.abs(x - p.x) <= cw * .42 * p.K * p.sxs) return bot;
+      if (Math.abs(x - p.x) <= bot.shape.w / 2 * p.K) return bot;
     }
     return null;
   }

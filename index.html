@@ -11,7 +11,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="css/site-base.css">
 <link rel="stylesheet" href="css/garage.css">
-<link rel="stylesheet" href="css/match-lobby.css?v=8">
+<link rel="stylesheet" href="css/match-lobby.css?v=9">
+<!-- The game's character design (public/static/grocery-bot.js), as on every grocerybot.no page. -->
+<script src="grocery-bot.js?v=9" defer></script>
 <style>
 /* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
 :root {
@@ -83,7 +85,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
       <button type="button" class="join" id="join">+1 joins</button>
       <button type="button" class="join" id="leave">&minus;1 leaves</button>
       <button type="button" class="join" id="respawn">Replay my portal</button>
-      <label class="shape-pick">Your shape <select id="shape"><option>bean</option><option>round</option><option>box</option><option selected>tall</option><option>dome</option></select></label>
+      <label class="shape-pick">Your shape <select id="shape"><option selected>bean</option><option>round</option><option>box</option><option>tall</option><option>dome</option></select></label>
       <button type="button" class="join replay" id="start">Start the round</button>
     </div>
   </div>
@@ -106,14 +108,14 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
           <p>Join from your bot folder.</p>
           <pre><code>grocerybot ranked</code></pre>
         </div>
-        <p class="preview-note">Preview with example players, made-up ratings and every bot shape. Your bot leads the march with the best-rated players right behind it; everyone else who checks in is dropped in by a portal at the back. Start the round: the others beam off to their games, the camera swings round behind your bot and it walks up the road and into the HQ, where it sits down in front of a screen for every game. Use the arrows, a touchpad or scroll wheel to look along the screens; your bot keeps watching yours.</p>
+        <p class="preview-note">Preview with example players, made-up ratings and every bot shape. Everyone arrives by portal, nearest first: your bot, the best-rated players right behind it, the back of the march last. Start the round: the others beam off to their games and your bot hurries into the HQ and sits down in front of a screen for every game. Use the arrows, a touchpad or scroll wheel, or swipe, to go round the games; they loop back to yours.</p>
       </div>
     </div>
   </section>
 </main>
 
 <script type="module">
-import { createLobbyStage } from './lobby-stage.js?v=8';
+import { createLobbyStage } from './lobby-stage.js?v=9';
 
 const section = document.getElementById('match-lobby');
 const stage = createLobbyStage(section);
@@ -132,7 +134,7 @@ const LAST = ['Pilot', 'Runner', 'Picker', 'Express', 'Hauler', 'Bot', 'Courier'
 // Made-up ratings: most players between 950 and 1350, a few stars, about one in seven not rated yet.
 const ratingFor = () => (rand() < .15 ? null : Math.round(950 + 400 * rand() ** 1.6 + (rand() < .06 ? 150 + 250 * rand() : 0)));
 const people = Array.from({ length: 1001 }, (_, i) => i === 0
-  ? { id: 0, name: 'Your Grocery Bot', owner: 'You', me: true, rating: 1184, look: { color: 'red', eyes: 'happy', shape: 'tall' } }
+  ? { id: 0, name: 'Your Grocery Bot', owner: 'You', me: true, rating: 1184, look: { color: 'red', eyes: 'happy', shape: 'bean' } }
   : { id: i, name: `${pick(FIRST)} ${pick(LAST)} ${i}`, owner: '', me: false, rating: ratingFor(), look: { color: pick(COLOURS), eyes: pick(EYES), shape: pick(SHAPES) } });
 
 // Same markup as match-lobby.js renderRoster: the bot, the name and the owner line.
