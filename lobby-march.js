@@ -23,7 +23,8 @@ export const ROAD = { half: 5.2, row: 1.5, space: 1.5, max: 6, phases: 2, jitter
 // The lobby camera: level (no tilt, so lamp posts and the HQ stay upright), MARCH.height above the
 // road and MARCH.dist in front of your bot. Behind your bot for the HQ it is lower and closer.
 export const MARCH = { height: 2.75, dist: 6, lead: 0.3, feet: 0.95 };
-export const HQ = { height: 0.95, dist: 1.9, lead: 0.55, feet: 1.08, far: 14, inside: -1.2, width: 64, tall: 12, wall: [3.6, 10.8] };
+// Walking to the stands the camera follows your bot, low and close behind it.
+export const HQ = { height: 0.95, dist: 1.9, lead: 0.55, feet: 1.08 };
 // A portal: the rift opens RIFT metres above the spot, the bot drops out of it and lands.
 export const SPAWN = 1.5, LEAVE = 0.9, RIFT = 4.2, RIFT_ME = 3.3;
 
@@ -207,41 +208,91 @@ export function beamOut(t, height = RIFT) {
   };
 }
 
+// --- The stands ----------------------------------------------------------------------------------
+// Every game of the round has a stand: a small grandstand of three stepped rows facing a big screen
+// where that game is shown. Stands stand side by side along x, STAND.gap apart, yours first. Seats
+// are in stand coordinates (x across, y back from the front row, z up): you in the middle of the top
+// row, nearest the camera; the column in front of you stays empty so nobody hides the screen.
+export const STAND = {
+  gap: 40,
+  // Rows are staggered so nobody sits right behind anybody, and clear of you in the middle (searched
+  // so each bot clears every bot nearer the camera by 0.9 of their widths).
+  seats: [[0, 2.8, 1], [-1.2, 0, 0], [1.2, 0, 0], [-3, 0, 0], [3, 0, 0], [-1.7, 1.4, .5], [1.7, 1.4, .5], [-3.2, 1.4, .5], [3.2, 1.4, .5], [-3.2, 2.8, 1], [3.2, 2.8, 1]],
+  rows: [[0, 0], [1.4, .5], [2.8, 1]], // y, z of each row's bench
+  width: 7.6, // bench length
+  screen: { y: -8, w: 11, h: 6.2, z: .6 },
+  cam: { back: 8, height: 4.4, fill: .45, top: .04 },
+  far: 18, // how far ahead of you the stand is when the walk begins
+  final: 3.4, // ... and when you arrive: your seat is just ahead of and above you
+};
+// Where the bots of your game walk with you on the way (around you, ahead and to the sides, clear
+// of the camera's view past you).
+export const TEAM = [[-1.3, -.6], [1.3, -.6], [-2.4, -1.4], [2.4, -1.4], [-1.2, -2.4], [1.2, -2.4], [-2.6, -3], [2.6, -3], [-1.8, -4], [1.8, -4]];
+// (Looking back down the road world -x is screen right: the next stand is to the right.)
+export const standOrigin = (k, dist = STAND.final) => [-k * STAND.gap, -dist, 0];
+export const seatAt = (k, i, dist = STAND.final) => {
+  const [x, y, z] = STAND.seats[Math.min(i, STAND.seats.length - 1)], o = standOrigin(k, dist);
+  return [o[0] + x, o[1] + y, o[2] + z];
+};
+
+// The camera at stand k (a fraction slides between stands): level, behind and above the top row,
+// the screen across the top of the picture, your bot big at the bottom.
+export function standCam(region, k = 0) {
+  const { back, height, fill, top } = STAND.cam, sc = STAND.screen, o = standOrigin(0);
+  const D = back - sc.y, f = fill * region.width * D / sc.w;
+  const cy = region.top + region.height * top + f * (sc.z + sc.h - height) / D;
+  const loc = [-k * STAND.gap, o[1] + back, height];
+  return camera({ loc, target: [loc[0], loc[1] - 1000, height], f, cx: region.left + region.width / 2, cy });
+}
+// Any two cameras, part way: the walk's camera behind your bot easing into the stand's.
+export function lerpCam(a, b, t) {
+  return camera({
+    loc: a.loc.map((v, i) => lerp(v, b.loc[i], t)), target: a.target.map((v, i) => lerp(v, b.target[i], t)),
+    f: Math.exp(lerp(Math.log(a.f), Math.log(b.f), t)), cx: lerp(a.cx, b.cx, t), cy: lerp(a.cy, b.cy, t),
+  });
+}
+// Stand k's big screen on screen (CSS px), for the game shown on it.
+export function screenRect(cam, k, dist = STAND.final) {
+  const sc = STAND.screen, o = standOrigin(k, dist);
+  const a = cam.project([o[0] - sc.w / 2, o[1] + sc.y, sc.z + sc.h]), b = cam.project([o[0] + sc.w / 2, o[1] + sc.y, sc.z]);
+  return { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y), depth: a.depth };
+}
+
+// Stands go round in a loop: where stand i is, in stands from the one the camera is at (`pos`), for
+// n stands. Five or more wrap round (a stand leaves one side out of sight and comes back on the
+// other); fewer stand in a row and the loop runs back along it.
+export function loopOffset(i, pos, n) {
+  if (n < 5) return i - pos;
+  let d = (i - pos) % n;
+  if (d > n / 2) d -= n;
+  if (d <= -n / 2) d += n;
+  return d + 0; // never -0
+}
+
 // --- The start of the round -----------------------------------------------------------------------
-// Seconds: everyone else beams off to their games and the camera swings round behind your bot, which
-// hurries up the last stretch of road to the HQ at a steady pace, closing in the whole way, and in
-// through its door. A warm flash, and it is inside: it hops into its chair in the bottom left and the
-// screens light up.
-export const START = { beam: 1.1, swing: 1.6, walk: 2.4, enter: 0.7, sit: 0.8 };
+// Seconds: everyone in other games beams off to their stands, the bots of your game beam in around
+// you while the camera swings round behind you, you all walk up the road to your stand, closing in
+// at a steady pace, and hop into your seats as the camera rises behind the stand; then the screen
+// lights up.
+export const START = { beam: 1.1, swing: 1.6, walk: 2.2, seat: .8, settle: 1.1 };
 const WALK0 = 0.5 + START.swing * 0.8, WALK1 = WALK0 + START.walk;
-export const START_END = WALK1 + 0.25 + START.sit + 0.1;
+export const START_END = WALK1 + START.settle + 0.5;
+// Your game's bots beam in once the camera is round behind you, as the walk begins.
+export const teamArrives = i => 1.4 + i * 0.1;
 export function startAt(t) {
   const swing = clamp((t - 0.5) / START.swing, 0, 1);
   const w = clamp((t - WALK0) / START.walk, 0, 1);
   // A gentle start, then a steady pace: distance covered grows linearly once under way.
   const covered = (w < 0.12 ? w * w / 0.24 : w - 0.06) / 0.94;
-  const inside = smooth(clamp((t - (WALK1 - 0.3)) / START.enter, 0, 1));
+  const settle = smooth(clamp((t - (WALK1 - .1)) / START.settle, 0, 1));
   return {
     swing: smooth(swing),
-    hq: lerp(HQ.far, HQ.inside, covered),
+    dist: lerp(STAND.far, STAND.final, covered),
     walking: w > 0 && w < 1,
-    pace: (HQ.far - HQ.inside) / START.walk / 0.94,
-    inside,
-    flash: Math.sin(inside * Math.PI),
-    sit: smooth(clamp((t - (WALK1 + 0.25)) / START.sit, 0, 1)),
-    screens: clamp((t - (WALK1 + 0.45)) / 0.6, 0, 1),
+    pace: (STAND.far - STAND.final) / START.walk / 0.94,
+    seat: smooth(clamp((t - (WALK1 - .1)) / START.seat, 0, 1)),
+    settle,
+    screens: clamp((t - (WALK1 + .6)) / .5, 0, 1),
     done: t >= START_END,
-  };
-}
-
-// Inside the HQ: your bot sits in its chair in the bottom left of the region, seen from behind, and
-// the screens fill the band above it. `height` is the whole scene's height (the chair stands on its
-// bottom edge). `tall` is a bean's height in px; other shapes are as tall as their design.
-export const ROOM = { lead: 0.48, x: 0.15, band: [0.03, 0.76], back: 0.3, width: 0.7 };
-export function room(region, height) {
-  const tall = ROOM.lead * region.height * BOT.me;
-  return {
-    chair: { x: region.left + region.width * ROOM.x, y: height + 0.02 * region.height, tall },
-    band: { top: region.top + region.height * ROOM.band[0], bottom: region.top + region.height * ROOM.band[1], left: region.left, width: region.width },
   };
 }

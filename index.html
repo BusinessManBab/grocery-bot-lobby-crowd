@@ -11,9 +11,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="css/site-base.css">
 <link rel="stylesheet" href="css/garage.css">
-<link rel="stylesheet" href="css/match-lobby.css?v=14">
+<link rel="stylesheet" href="css/match-lobby.css?v=15">
 <!-- The game's character design (public/static/grocery-bot.js), as on every grocerybot.no page. -->
-<script src="grocery-bot.js?v=14" defer></script>
+<script src="grocery-bot.js?v=15" defer></script>
 <style>
 /* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
 :root {
@@ -72,7 +72,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 <body>
 <header class="band">
   <div class="band-inner">
-    <div class="lockup">Grocery Bot <small>Lobby preview · build 14</small></div>
+    <div class="lockup">Grocery Bot <small>Lobby preview · build 15</small></div>
     <div class="controls" role="group" aria-label="Players checked in">
       <span id="players-label">Players</span>
       <div class="seg" id="counts">
@@ -108,14 +108,14 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
           <p>Join from your bot folder.</p>
           <pre><code>grocerybot ranked</code></pre>
         </div>
-        <p class="preview-note">Example players and ratings. Start the round to follow your bot into the HQ; the arrows, a touchpad or a swipe go round the games.</p>
+        <p class="preview-note">Example players and ratings. Start the round: your game's bots walk with you to your stand. The arrows at the top, a touchpad or a swipe go from stand to stand.</p>
       </div>
     </div>
   </section>
 </main>
 
 <script type="module">
-import { createLobbyStage } from './lobby-stage.js?v=14';
+import { createLobbyStage } from './lobby-stage.js?v=15';
 
 const section = document.getElementById('match-lobby');
 const stage = createLobbyStage(section);
@@ -178,14 +178,15 @@ let match = null;
 function startRound() {
   running = true;
   const n = Math.max(2, Math.min(24, Math.ceil(entries.length / 10)));
+  // Ten bots a game, you in the first; the last game is still waiting to start (it gets no stand).
   const games = Array.from({ length: n }, (_, i) => {
     const code = (0x1a2b3c4d + i * 0x9e3779b1 >>> 0).toString(16).toUpperCase().slice(0, 6);
-    return { code, map: MAPS[i % MAPS.length], status: i === n - 1 ? 'queued' : 'running', href: `#game-${code}` };
+    const players = entries.slice(i * 10, i * 10 + 10).map(({ person }) => ({ accountId: person.id, look: person.look, name: person.name, me: person.me }));
+    return { code, map: MAPS[i % MAPS.length], status: i === n - 1 && n > 2 ? 'queued' : 'running', href: `#game-${code}`, players };
   });
-  const mine = games[Math.min(games.length - 2, Math.floor(n / 2))].code;
   // The roster moves into the game cards, as on the real page: the waiting room empties.
   for (const entry of entries) entry.node.remove();
-  match = { status: 'running', games, mine, me };
+  match = { status: 'running', games, mine: games[0].code, me };
   stage.setMatch(match);
   status.textContent = 'The round is running.';
   document.getElementById('start').textContent = 'Back to check-in';

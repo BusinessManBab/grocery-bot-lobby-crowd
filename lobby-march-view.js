@@ -1,5 +1,5 @@
-import { COLORS, mix } from './looks.js';
-import { BOT, DESIGN, HQ, MARCH, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=14';
+import { COLORS } from './looks.js';
+import { BOT, DESIGN, HQ, LEAVE, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=15';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -59,32 +59,54 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   const ctx = fg.getContext('2d');
   const canvas = fg;
 
-  // --- Sprites: the 3D render of the bot, in each player's own shape ------------------------------
-  // The render (static/hero: a lit, glossy body and its basket) is a bean. For every shape its body
-  // is re-cut row by row to that shape's outline in the game's design (GroceryBot.SHAPES, design
-  // units) and clipped to it, so the gloss and shading of the render stay and the silhouette is the
-  // one the player picked; the basket goes on top as it is. Baked once per shape and colour, front
-  // and back, at two sizes: one for the biggest bot on screen, a small one for the crowd far down the
-  // road. The face is drawn on top and animated: eyes 4.7 x 7 units either side of the middle.
+  // --- Sprites: the bot's 3D render, as on grocerybot.no ----------------------------------------
+  // The render (static/hero: a lit, glossy body and its basket, 447 x 561 px) in each player's
+  // colour, front and back (mirrored, the light from the other side, its lower half in shade), with
+  // an animated face on top. Baked once per colour and size; a bot uses the smallest size at least as
+  // big as it is drawn, so a sprite is only ever shrunk, never blown up, and a crowd of small bots
+  // never pays for big sprites. Sizes are in design units (lobby-march.js DESIGN): the bot is 31 tall.
+  const B = meta.bot, crop = B.crop, cw = crop[2] - crop[0], ch = crop[3] - crop[1];
+  const base = [B.base[0] - crop[0], B.base[1] - crop[1]];
+  const S = (B.base[1] - B.head[1]) / 31; // render px per design unit
+  const eyeH = Math.hypot(B.eyes[0].top[0] - B.eyes[0].bottom[0], B.eyes[0].top[1] - B.eyes[0].bottom[1]);
+  const EU = eyeH / EYE.h * .88; // render px per eye unit
+  const HERO = {
+    eyes: (B.base[1] - (B.eyes[0].c[1] + B.eyes[1].c[1]) / 2) / S, // the eye line, above the base
+    mid: ((B.eyes[0].c[0] + B.eyes[1].c[0]) / 2 - B.base[0]) / S,
+    gap: Math.hypot(B.eyes[1].c[0] - B.eyes[0].c[0], B.eyes[1].c[1] - B.eyes[0].c[1]) / 2 / EU, // eye units
+    eye: EU / S, // design units per eye unit
+  };
+  const SHAPE = { name: 'hero', w: (B.baseRight[0] - B.baseLeft[0]) / S, h: 31, eyes: HERO.eyes };
   const [VX, VY, VW, VH] = DESIGN.view;
-  // Sprites come in sizes (canvas px per design unit), each a step of root 2 up from the last; a bot
-  // uses the smallest one at least as big as it is drawn, so a sprite is only ever shrunk (sharp),
-  // never blown up (blurry), and a crowd of small bots never pays for big sprites.
+  const images = new Map();
+  function image(url) {
+    let entry = images.get(url);
+    if (!entry) {
+      const img = new Image();
+      img.decoding = 'async';
+      entry = { img, ready: false };
+      img.onload = () => { entry.ready = true; sheets.clear(); request(); };
+      img.src = url;
+      images.set(url, entry);
+    }
+    return entry.ready ? entry.img : null;
+  }
+  for (const colour of Object.keys(COLORS)) image(sprite('body', colour));
+  image(sprite('basket'));
   const LEVELS = Array.from({ length: 14 }, (_, k) => .75 * Math.SQRT2 ** k);
   const levelFor = need => { let l = 0; while (l < LEVELS.length - 1 && LEVELS[l] < need) l++; return l; };
   // The size for a bot: one already baked up to three steps bigger beats baking a new one (a bot
-  // rising out of a portal or walking closer changes size a little all the time). Inside the round
-  // your bot keeps the biggest it needs for the whole start (baked beforehand by warm()).
+  // rising out of a portal or walking closer changes size a little all the time). During the start
+  // of the round your bot keeps the biggest it needs (baked beforehand by warm()).
   let leaderLevel = -1;
   const crowdLevel = () => levelFor((region ? orbit(marchView(region)).f * DESIGN.unit * BOT.me / MARCH.dist : 8) * (size?.dpr || 1));
   function levelOf(bot, p, d, back) {
-    if (bot.me && mode !== 'march' && leaderLevel >= 0) return leaderLevel;
-    // Nobody but you is ever drawn bigger than you are in the waiting room.
+    if (bot.me && mode === 'start' && leaderLevel >= 0) return leaderLevel;
     const l = Math.min(levelFor(p.K * d * Math.max(p.sx, p.sy)), bot.me ? LEVELS.length - 1 : crowdLevel());
-    const has = k => sheets.has(`${k}|${bot.shape.name}|${bot.entry.look.color}|${back ? 1 : 0}`);
-    for (let k = l; k <= Math.min(LEVELS.length - 1, l + 3); k++) if (has(k)) return k;
-    // Leaving at the start of the round: whatever sprite the bot already has, nothing new.
-    if (!bot.me && mode !== 'march') for (let k = LEVELS.length - 1; k >= 0; k--) if (has(k)) return k;
+    const has = k => sheets.has(`${k}|${bot.entry.look.color}|${back ? 1 : 0}`);
+    // (At the start of the round any bigger sprite will do: nothing new is baked mid-flight.)
+    for (let k = l; k <= Math.min(LEVELS.length - 1, l + (mode === 'start' ? 99 : 3)); k++) if (has(k)) return k;
+    if (!bot.me && mode === 'start' && bot.stand === undefined) for (let k = LEVELS.length - 1; k >= 0; k--) if (has(k)) return k;
     return l;
   }
   const sheets = new Map(), faces = new Map();
@@ -94,41 +116,13 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     c.height = Math.max(1, Math.ceil(h * r));
     return c;
   }
-  // A shape's outline from the game's design: its left and right edge (design units) at any height.
-  const outlines = new Map();
-  function outlineOf(shape) {
-    if (outlines.has(shape.name)) return outlines.get(shape.name);
-    let out = null;
-    const d = globalThis.GroceryBot?.SHAPES?.[shape.name]?.d;
-    if (d && typeof Path2D === 'function') {
-      try {
-        const S = 8, y0 = -(shape.body + 1), w = Math.ceil(VW * S), h = Math.ceil((shape.body + 1) * S);
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        const x = c.getContext('2d'), path = new Path2D(d);
-        x.setTransform(S, 0, 0, S, -VX * S, -y0 * S);
-        x.fill(path);
-        const data = x.getImageData(0, 0, w, h)?.data;
-        if (data) {
-          const L = new Float32Array(h).fill(NaN), R = new Float32Array(h).fill(NaN);
-          for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (data[(y * w + i) * 4 + 3] > 127) { if (Number.isNaN(L[y])) L[y] = i / S + VX; R[y] = (i + 1) / S + VX; }
-          out = { path, at: yu => { const r = Math.floor((yu - y0) * S); return [L[r], R[r]]; } };
-        }
-      } catch { out = null; }
-    }
-    // Not cached until the design script is there to read.
-    if (out || !d) { if (d) outlines.set(shape.name, out); }
-    return out;
-  }
-  // A bot's body in a shape and colour, front or back (mirrored: the light from the other side, its
-  // lower half in shade), as a canvas over DESIGN.view. `low` for the far crowd.
-  function sheet(shape, colour, back, level) {
-    const key = `${level}|${shape.name}|${colour}|${back ? 1 : 0}`;
+  function sheet(colour, back, level) {
+    const key = `${level}|${colour}|${back ? 1 : 0}`;
     let c = sheets.get(key);
     if (c) return c;
     const r = LEVELS[level];
     if (back) {
-      const front = sheet(shape, colour, false, level);
+      const front = sheet(colour, false, level);
       if (!front) return null;
       c = bake(VW, VH, r);
       const b = c.getContext('2d');
@@ -144,67 +138,14 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       sheets.set(key, c);
       return c;
     }
-    // Drawn, not stretched from a picture: sharp at any size. The body is the player's exact outline,
-    // lit like the render (volume, a soft gloss, a rim light, a contact shadow); the basket sits on it
-    // exactly where the game's design puts it.
+    const shell = image(sprite('body', colour)), basket = image(sprite('basket'));
+    if (!shell || !basket) return null;
     c = bake(VW, VH, r);
     const b = c.getContext('2d');
-    const hex = COLORS[colour] || '#c8102e', w = shape.w, H = shape.body, out = outlineOf(shape);
-    b.setTransform(r, 0, 0, r, -VX * r, -VY * r);
-    b.save();
-    if (out) b.clip(out.path);
-    else { b.beginPath(); b.roundRect(-w / 2, -H, w, H, Math.min(w, H) * .45); b.clip(); }
-    const vol = b.createRadialGradient(-w * .18, -H * .68, 0, -w * .05, -H * .45, Math.max(w, H) * .95);
-    vol.addColorStop(0, mix(hex, '#ffffff', .3)); vol.addColorStop(.5, hex); vol.addColorStop(1, mix(hex, '#000000', .5));
-    b.fillStyle = vol;
-    b.fillRect(-w, -H - 2, 2 * w, H + 4);
-    const ao = b.createLinearGradient(0, -H * .3, 0, 0);
-    ao.addColorStop(0, 'rgba(0, 0, 0, 0)'); ao.addColorStop(1, 'rgba(0, 0, 0, .3)');
-    b.fillStyle = ao;
-    b.fillRect(-w, -H * .3, 2 * w, H * .3 + 1);
-    const rim = b.createLinearGradient(w * .25, 0, w / 2, 0);
-    rim.addColorStop(0, 'rgba(255, 255, 255, 0)'); rim.addColorStop(1, 'rgba(255, 255, 255, .18)');
-    b.fillStyle = rim;
-    b.fillRect(w * .25, -H - 2, w, H + 4);
-    b.translate(-w * .2, -H * .7);
-    b.rotate(-.5);
-    b.scale(1, .62);
-    const gloss = b.createRadialGradient(0, 0, 0, 0, 0, w * .2);
-    gloss.addColorStop(0, 'rgba(255, 255, 255, .85)'); gloss.addColorStop(.45, 'rgba(255, 255, 255, .3)'); gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    b.fillStyle = gloss;
-    b.fillRect(-w * .2, -w * .2, w * .4, w * .4);
-    b.restore();
-    // The basket (public/static/grocery-bot.js basket()): its handle, then the basket resting in the
-    // top of the body.
-    b.setTransform(r, 0, 0, r, -VX * r, -VY * r);
-    // Sit the basket down into the dome until its bottom corners (6.6 units out) rest on the body.
-    let seat = 2.2;
-    if (out) for (let y = -H + .2; y < -H * .5; y += .2) { const [l, rr] = out.at(y); if (rr - l >= 13.6) { seat = y + H + .4; break; } }
-    const t = -H + seat;
-    b.lineCap = 'round';
-    for (const [width, colour2] of [[2.6, '#cfc7c1'], [1.4, '#ffffff']]) {
-      b.strokeStyle = colour2;
-      b.lineWidth = width;
-      b.beginPath();
-      b.moveTo(-5.6, t - 5);
-      b.bezierCurveTo(-5.6, t - 12.5, 5.6, t - 12.5, 5.6, t - 5);
-      b.stroke();
-    }
-    const tub = b.createLinearGradient(0, t - 5.6, 0, t + .9);
-    tub.addColorStop(0, '#ffffff'); tub.addColorStop(1, '#d9d1ca');
-    b.fillStyle = tub;
-    b.strokeStyle = '#cfc7c1';
-    b.lineWidth = .7;
-    b.lineJoin = 'round';
-    b.beginPath();
-    b.moveTo(-8.2, t - 5.6); b.lineTo(8.2, t - 5.6); b.lineTo(6.6, t + .9); b.lineTo(-6.6, t + .9);
-    b.closePath();
-    b.fill();
-    b.stroke();
-    b.fillStyle = 'rgba(120, 108, 100, .35)';
-    for (const x of [-3.4, 0, 3.4]) { b.beginPath(); b.roundRect(x - .55, t - 3.9, 1.1, 3.4, .55); b.fill(); }
-    b.fillStyle = 'rgba(255, 255, 255, .7)';
-    b.fillRect(-7.6, t - 5.4, 15.2, .45);
+    b.imageSmoothingQuality = 'high';
+    b.setTransform(r / S, 0, 0, r / S, (-VX - base[0] / S) * r, (-VY - base[1] / S) * r);
+    b.drawImage(shell, 0, 0, cw, ch);
+    b.drawImage(basket, 0, 0, cw, ch);
     sheets.set(key, c);
     return c;
   }
@@ -214,7 +155,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const key = `${level}|${kind}|${ink}|${state}`;
     let c = faces.get(key);
     if (c) return c;
-    const res = LEVELS[level];
+    const res = LEVELS[level] * HERO.eye; // canvas px per eye unit
     c = bake(face.w, face.h, res);
     const g = c.getContext('2d');
     g.scale(res, res);
@@ -226,7 +167,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       if (!s.size) return;
       const side = i ? 1 : -1;
       g.save();
-      g.translate(kind === 'visor' ? s.x : side * DESIGN.gap + s.x, s.y);
+      g.translate(kind === 'visor' ? s.x : side * HERO.gap + s.x, s.y);
       g.scale(s.size, s.size);
       const { w, h } = s;
       const yT = -h / 2 + s.top * h, yB = h / 2;
@@ -289,15 +230,19 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
 
   let size = null, region = null;
-  let mode = 'march', startT = 0; // 'march', 'start' (beam out, swing round, walk to the HQ) or 'hq'
+  let mode = 'march', startT = 0; // 'march', 'start' (beam out, swing round, walk to your stand) or 'stands'
+  // The stands: one per game [{ code, players: [{ key, look, name, me }] }], yours (`mine`), where the
+  // camera is (`standAt`, in stands from yours, easing to `standGoal`), and who hears about it.
+  let stands = [], mine = 0, standAt = 0, standGoal = 0, lastDist = STAND.far, startDirect = false;
+  let onScreens = () => {}, onStand = () => {}, reported = -1, camTurned = 0;
   let cam = null;
   const bots = new Map();
   let order = [];
-  let gazeX = null, look = 0; // HQ: where your game's screen is, and how far your bot has turned to it
+  let gazeX = null, look = 0; // where your game's screen is, and how far your bot has turned to it
   let pointer = null, gaze = null, hovered = null, pinned = null, pinnedUntil = 0;
   let raf = 0, lastDraw = 0, visible = true, dead = false, shown = false, hideTimer = 0;
   let screensShown = '';
-  let interval = 1000 / FPS, hopClock = 0, travel = 0, lastHq = HQ.far, walkRate = 1, inside = null;
+  let interval = 1000 / FPS, hopClock = 0, travel = 0, walkRate = 1;
   let t0 = performance.now();
   // Paused (the pause button): time stands still until it plays again.
   let paused = false, pausedAt = 0;
@@ -323,15 +268,16 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   let warmTimer = 0, warmKey = '';
   function warm(bot, now = false) {
     if (!size || !region) return;
-    const end = orbit(hqView(region)), q = end.project([0, 0, 0]), d = size.dpr;
-    const big = [end.f * DESIGN.unit * BOT.me / q.depth, room(region, size.height).chair.tall * DESIGN.unit].map(K => levelFor(K * d * 1.06));
-    const key = `${bot.shape.name}|${bot.entry.look.color}|${bot.entry.look.eyes}|${big}`;
+    const d = size.dpr, walkCam = orbit(hqView(region)), seatCam = standCam(region, 0);
+    const big = [walkCam.f * DESIGN.unit * BOT.me / walkCam.project([0, 0, 0]).depth, seatCam.f * DESIGN.unit * BOT.me / seatCam.project(seatAt(0, 0)).depth].map(K => levelFor(K * d * 1.06));
+    const key = `${bot.entry.look.color}|${bot.entry.look.eyes}|${big}`;
     leaderLevel = Math.max(...big);
     if (key === warmKey && !now) return;
     warmKey = key;
     const jobs = [];
-    for (const level of [leaderLevel]) {
-      jobs.push(() => sheet(bot.shape, bot.entry.look.color, true, level), () => sheet(bot.shape, bot.entry.look.color, false, level));
+    // Both sizes: walking up close behind it (the biggest, kept for the whole start) and seated.
+    for (const level of new Set(big)) {
+      jobs.push(() => sheet(bot.entry.look.color, true, level), () => sheet(bot.entry.look.color, false, level));
       for (const st of ['open', 'blink', 'happy']) jobs.push(() => faceSprite(bot.entry.look.eyes, lightColour(bot.entry.look.color), st, level));
     }
     clearTimeout(warmTimer);
@@ -358,7 +304,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       } else if (bot.place !== entry.place && !reduced) bot.from = { place: bot.place, t: now };
       bot.place = entry.place;
       bot.entry = entry;
-      bot.shape = shapeOf(entry.look?.shape);
+      bot.shape = SHAPE;
       bot.me = Boolean(entry.me);
       bot.rank = entry.rank || 0;
     }
@@ -373,32 +319,110 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
 
   // The round has started: everyone else beams off to their game, the camera swings round behind your
-  // bot and it walks up the road into the HQ. `direct` (the page opened mid-round) goes straight to its
-  // chair inside.
+  // bot and you all walk up the road to your stand. `direct` (the page opened mid-round) goes straight
+  // to your seat.
   function start({ direct = false } = {}) {
     if (mode !== 'march') return;
     const now = clock();
     mode = 'start';
-    // Opened mid-round (or no motion): straight to your chair inside.
-    startT = reduced || direct ? now - START_END : now;
-    lastHq = HQ.far;
-    // Your bot's big sprites (walking up to the HQ, in its chair) are normally ready by now (warm);
-    // if not, bake them before the flight rather than in the middle of it.
+    startDirect = direct || reduced;
+    // Opened mid-round (or no motion): straight to your seat at your stand.
+    startT = startDirect ? now - START_END : now;
+    lastDist = STAND.far;
+    standAt = standGoal = 0;
+    // Your bot's big sprites are normally ready by now (warm); if not, bake them before the walk.
     const me = [...bots.values()].find(bot => bot.me);
     if (me) warm(me, true);
-    // The bots near you beam off one after another; the crowd further back fades out together, at
-    // once, so the swing round starts with only a few bots left to draw.
-    const others = [...bots.values()].filter(bot => !bot.me && !bot.leaveT).sort((a, b) => a.place - b.place);
+    // Everyone in the march beams off: the bots near you one after another, the crowd further back
+    // fading out together. The bots of your game come back beside you through their own portals.
+    const others = [...bots.values()].filter(bot => !bot.me && !bot.leaveT && bot.stand === undefined).sort((a, b) => a.place - b.place);
     const near = others.filter(bot => bot.place <= 30);
-    near.forEach((bot, i) => { bot.leaveT = now + (direct || reduced ? 0 : (i / Math.max(1, near.length)) * START.beam); });
+    near.forEach((bot, i) => { bot.leaveT = now + (startDirect ? 0 : (i / Math.max(1, near.length)) * START.beam); });
     for (const bot of others) if (bot.place > 30) { bot.leaveT = now; bot.fade = true; }
+    standBots(mine);
+    // Bake their sprites now, at the sizes they walk and sit at, not in the middle of the walk.
+    if (region && size) {
+      const walkCam = orbit(hqView(region)), seatCam = standCam(region, 0);
+      for (const bot of bots.values()) {
+        if (bot.stand !== mine) continue;
+        const i = bot.seat, spot = [TEAM[(i - 1) % TEAM.length][0], TEAM[(i - 1) % TEAM.length][1], 0];
+        // The size it walks at beside you, and the size it sits at in its seat.
+        for (const K of [walkCam.f / walkCam.project(spot).depth, seatCam.f / seatCam.project(seatAt(0, i)).depth]) {
+          const level = levelFor(K * DESIGN.unit * size.dpr * 1.06);
+          sheet(bot.entry.look.color, false, level);
+          sheet(bot.entry.look.color, true, level);
+        }
+      }
+    }
     request();
   }
-  // Back to the waiting room (a new round opened).
+  // Back to the waiting room (a new round opened): the stands empty.
   function march() {
     mode = 'march';
+    for (const bot of [...bots.values()]) if (bot.stand !== undefined) { bot.tag?.remove(); bots.delete(bot.key); }
+    onScreens([]);
+    reported = -1;
     request();
   }
+  // The round's games, one stand each, and which is yours (-1 if you are not playing).
+  function setStands(list, yours) {
+    stands = list;
+    mine = Math.max(0, Math.min(list.length - 1, yours));
+    const me = list[yours]?.players.find(p => p.me);
+    // Opened mid-round: your bot starts in its seat.
+    if (me && ![...bots.values()].some(bot => bot.me && !bot.leaveT)) newBot('me', { key: 'me', look: me.look, me: true, place: 0, rank: 0, rating: null, label: () => ({ name: me.name, owner: 'You' }) });
+    if (mode !== 'march') standBots(mine);
+    request();
+  }
+  function newBot(key, entry) {
+    const now = clock();
+    const bot = { key, phase: Math.random() * 2, blinkAt: now + 1 + Math.random() * 4, blinkT: -1, hopT: -1, state: 'open', stateUntil: 0, tilt: (Math.random() - .5) * 6, spawnT: null, leaveT: 0, entry, me: Boolean(entry.me), rank: 0, shape: SHAPE, place: entry.place ?? -1 };
+    bots.set(key, bot);
+    return bot;
+  }
+  // The bots seated at stand k (made when the camera comes near it; yours arrive by portal beside you
+  // at the start of the round).
+  function standBots(k) {
+    const stand = stands[k];
+    if (!stand) return;
+    let seat = 1;
+    stand.players.forEach(player => {
+      if (player.me) return;
+      const key = `s:${stand.code}:${player.key}`, i = seat++;
+      if (bots.has(key) || i >= STAND.seats.length) return;
+      const bot = newBot(key, { key, look: player.look, me: false, label: () => ({ name: player.name, owner: '' }) });
+      bot.stand = k;
+      bot.seat = i;
+      if (k === mine && mode === 'start' && !startDirect) bot.spawnT = startT + teamArrives(i - 1);
+    });
+  }
+  // Move the camera to another stand: `by` stands along (round in a loop), or `home` to yours.
+  function go(by, home = false) {
+    const n = stands.length;
+    if (mode !== 'stands' || n < 2) return;
+    if (home) standGoal = n < 5 ? 0 : Math.round(standGoal) + loopOffset(0, Math.round(standGoal), n);
+    else if (n < 5) standGoal = (((Math.round(standGoal) + by) % n) + n) % n;
+    else standGoal = Math.round(standGoal) + by;
+    if (reduced) standAt = standGoal;
+    // Seat the bots of the stand you are going to, and bake their sprites now, not during the slide.
+    const k = standIndex();
+    standBots(k);
+    if (region && size) {
+      const cam = standCam(region, 0);
+      for (const bot of bots.values()) {
+        if (bot.stand !== k) continue;
+        const level = levelFor(cam.f * DESIGN.unit / cam.project(seatAt(0, bot.seat)).depth * size.dpr);
+        sheet(bot.entry.look.color, true, level);
+      }
+    }
+    request();
+  }
+  // Where stand k is along x (yours at 0), as the camera goes round the loop of stands.
+  const standX = k => {
+    const n = Math.max(1, stands.length), i = (((k - mine) % n) + n) % n;
+    return -(n < 5 ? i : standAt + loopOffset(i, standAt, n)) * STAND.gap;
+  };
+  const standIndex = () => stands.length ? ((((Math.round(standGoal) + mine) % stands.length) + stands.length) % stands.length) : -1;
 
   const placeOf = place => (place === 0 ? [0, 0, 0] : world(slot(place)));
   function botWorld(bot, now) {
@@ -410,19 +434,33 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     return [lerp(a[0], p[0], e), lerp(a[1], p[1], e), lerp(a[2], p[2], e) + 4 * u * (1 - u) * .8];
   }
 
-  // Is this bot walking right now? Everyone marches in the waiting room; your bot keeps marching
-  // while the camera swings round, walks to the HQ and then stands still in front of it.
+  // Is this bot walking right now? Everyone marches in the waiting room; at the start of the round
+  // you and your game's bots walk until you hop into your seats; seated, nobody walks.
   function walking(bot, now) {
     if (mode === 'march') return true;
-    if (!bot.me) return true;
+    if (mode === 'stands') return false;
+    if (!bot.me && bot.stand === undefined) return true;
+    return startAt(now - startT).seat <= 0;
+  }
+  // Where a bot of a stand is: in its seat; at the start of the round, walking beside you (TEAM) and
+  // then hopping up into its seat. Your bot walks at the origin and hops into seat 0 of your stand.
+  function standWorld(bot, now) {
+    const k = bot.me ? mine : bot.stand, i = bot.me ? 0 : bot.seat;
+    const [sx, sy, sz] = STAND.seats[Math.min(i, STAND.seats.length - 1)];
+    const x0 = stands.length ? standX(k) : 0, seat = [x0 + sx, -STAND.final + sy, sz];
+    if (mode !== 'start') return seat;
     const s = startAt(now - startT);
-    return mode === 'start' && s.inside < .5 && !s.done;
+    const from = bot.me ? [0, 0, 0] : [TEAM[(i - 1) % TEAM.length][0], TEAM[(i - 1) % TEAM.length][1], 0];
+    if (s.seat <= 0) return from;
+    const e = s.seat;
+    return [lerp(from[0], seat[0], e), lerp(from[1], seat[1], e), lerp(from[2], seat[2], e) + Math.sin(e * Math.PI) * .9];
   }
 
   // Bot pose this frame, in CSS px: base position, scale per sprite px, squash, tilt, bounce, its
   // ground point and portal, and how far round the camera has come (0 front, 1 back).
   function pose(bot, now) {
-    const p = botWorld(bot, now);
+    const seated = mode !== 'march' && (bot.me || bot.stand !== undefined);
+    const p = seated ? standWorld(bot, now) : botWorld(bot, now);
     let lift = 0, alpha = 1, squash = 1, port = null;
     if (bot.spawnT !== null) {
       const pt = portal(now - bot.spawnT, bot.me ? RIFT_ME : RIFT);
@@ -443,7 +481,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     const size = bot.me ? BOT.me : 1;
     let q;
-    if (lift || bot.from) q = cam.project([p[0], p[1], p[2] + lift]);
+    if (lift || bot.from || (seated && mode === 'start')) q = cam.project([p[0], p[1], p[2] + lift]);
     else {
       if (bot.camVersion !== camVersion) { bot.q = cam.project(p); bot.camVersion = camVersion; }
       q = bot.q;
@@ -455,8 +493,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     let tilt = bot.tilt, sy = squash, bounce = 0;
     if (!reduced) {
       if (walking(bot, now) && lift === 0) {
-        // On the way to the HQ your bot strides out to keep up with the steady pace.
-        const w = walk(bot.me && mode !== 'march' ? now * walkRate : now, bot.phase);
+        // On the way to the stand your game's bots stride out to keep up with the steady pace.
+        const w = walk(seated ? now * walkRate : now, bot.phase);
         tilt += 4.5 * w.sway;
         bounce = w.bounce * .05 * tall;
         sy *= w.squash;
@@ -470,9 +508,9 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
         }
       }
     }
-    if (bot.me && mode !== 'march') tilt += look * 3;
-    // Only your bot turns its back to the camera; the others are on their way out by then.
-    const turned = bot.me ? clamp((cam.view.yaw - .42 * Math.PI) / (.16 * Math.PI), 0, 1) : 0;
+    // The bots of the stands turn their backs to the camera as it swings round behind them; the
+    // others are on their way out by then.
+    const turned = seated ? camTurned : 0;
     return { x: q.x, y: q.y, depth: q.depth, K, lift: bounce, alpha, tilt, sy, sx: 1 / Math.sqrt(Math.max(.6, sy)), world: p, air: lift, port, turned };
   }
 
@@ -537,10 +575,10 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   // While the camera holds still (the waiting room) the sky, the hills, the road and the haze are
   // drawn once and kept; every frame only adds what moves: the road markings, the lamps, the HQ.
   let still = null, stillKey = '', glowSprite = null;
-  const roadFrom = () => Math.max(cam.loc[1] - 140, -HQ.far - 40);
-  function drawWorld(now, hq) {
+  const roadFrom = () => Math.max(cam.loc[1] - 140, -STAND.far - 40);
+  function drawWorld(now, dist) {
     const w = size.width, h = size.height;
-    const key = mode === 'march' ? `${bg.width}x${bg.height}|${Object.values(cam.view).map(v => v.toFixed(3)).join()}` : '';
+    const key = mode === 'march' || (mode === 'stands' && standAt === standGoal) ? `${bg.width}x${bg.height}|${mode}|${camKey}` : '';
     if (!key || key !== stillKey) {
       const real = g;
       if (key) {
@@ -558,7 +596,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       g.drawImage(still, 0, 0);
     }
     g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    drawMoving(hq);
+    drawMoving(dist);
   }
   function drawStill(w, h) {
     g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
@@ -613,16 +651,16 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     g.fillStyle = vertical(g, horizon - h * .2, horizon + h * .08, [[0, 'rgba(190, 120, 90, 0)'], [.7, 'rgba(200, 130, 95, .16)'], [1, 'rgba(200, 130, 95, 0)']]);
     g.fillRect(0, horizon - h * .2, w, h * .28);
   }
-  function drawMoving(hq) {
+  function drawMoving(dist) {
     const back = roadFrom();
     const dash = 4, shift = ((travel % dash) + dash) % dash;
     for (let y = Math.floor(back / dash) * dash + shift; y < 260; y += dash) strip(g, -.08, .08, y, y + 1.8, 'rgba(244, 236, 226, .55)', .02);
-    // The HQ at the end of the road, from the start of the round.
-    if (hq !== null) drawHq(hq);
+    // The stands at the end of the road, from the start of the round.
+    if (dist !== null) drawStands(dist);
     // Street lamps both sides, moving past with the march.
     const gap = 16, lamps = [], lshift = ((travel % gap) + gap) % gap;
     for (let y = Math.floor(back / gap) * gap + lshift; y < 220; y += gap) {
-      if (hq !== null && y < -hq + 2) continue;
+      if (dist !== null && y < -dist - STAND.screen.w) continue;
       for (const side of [-1, 1]) lamps.push([side * (ROAD.half + 1.4), y]);
     }
     lamps.sort((a, b) => P([b[0], b[1], 0]).depth - P([a[0], a[1], 0]).depth);
@@ -668,203 +706,38 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     g.fill();
   }
 
-  // The HQ: a long low building across the end of the road with a dark screen wall (the stage puts
-  // the game screens on it), lit windows, a glowing entrance and its sign on the roof.
-  function drawHq(dist) {
-    const y = -dist, W = HQ.width / 2, T = HQ.tall;
-    const q = (x0, z0, x1, z1) => [P([x0, y, z0]), P([x1, y, z0]), P([x1, y, z1]), P([x0, y, z1])];
-    const face = q(-W, 0, W, T);
-    if (!inFront(...face)) return;
-    g.fillStyle = vertical(g, face[3].y, face[0].y, [[0, '#2a2522'], [1, '#151210']]);
-    polygon(g, face);
-    g.fill();
-    g.fillStyle = '#c8102e';
-    polygon(g, q(-W, T - .35, W, T));
-    g.fill();
-    for (let row = 0; row < 3; row++) for (let col = 0; col < 26; col++) {
-      const x = -W + 1.4 + col * 2.4, z = 1 + row * 1.25;
-      if (Math.abs(x) < 4) continue;
-      const on = noise(row * 31 + col, 12) > .35;
-      g.fillStyle = on ? 'rgba(255, 207, 122, .75)' : '#35302c';
-      polygon(g, q(x, z, x + 1.3, z + .75));
-      g.fill();
-    }
-    // The screen wall over the entrance.
-    g.fillStyle = '#0c0a09';
-    polygon(g, q(-W + 1, HQ.wall[0], W - 1, HQ.wall[1]));
-    g.fill();
-    g.strokeStyle = 'rgba(126, 231, 255, .25)';
-    g.lineWidth = 1;
-    g.stroke();
-    // The entrance, open and lit, with its light spilling down the road.
-    const door = q(-2.2, 0, 2.2, 3.2);
-    g.fillStyle = vertical(g, door[3].y, door[0].y, [[0, '#ffd99a'], [1, '#ff9f5a']]);
-    polygon(g, door);
-    g.fill();
-    light(g, () => {
-      g.fillStyle = 'rgba(255, 190, 120, .12)';
-      polygon(g, [P([-2.2, y, .02]), P([2.2, y, .02]), P([4.5, y + 14, .02]), P([-4.5, y + 14, .02])]);
-      g.fill();
-    });
-    // The sign on the roof.
-    const sign = P([0, y, T + 1.1]), tall = px(1.5, [0, y, T + 1.1]);
-    if (tall >= 5) {
-      g.save();
-      g.font = `900 ${tall.toFixed(1)}px Mulish, Arial, sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.shadowColor = 'rgba(255, 40, 70, .9)';
-      g.shadowBlur = tall * .5;
-      g.fillStyle = '#fff4ec';
-      g.fillText('GROCERY BOT HQ', sign.x, sign.y);
-      g.restore();
-    }
-  }
-
-  // --- Inside the HQ ---------------------------------------------------------------------------
-  // A dark screening room: the screen wall across the top (the game screens go on it), a carpeted
-  // floor running back to it, light strips on the ceiling, the glow of the screens on everything.
-  // Inside the HQ, a control room in the dark: a wall of screens with a glowing bezel, spotlights
-  // from a ceiling rig, a polished floor that mirrors the screens, a red light strip along the foot of
-  // the wall, a pool of light round your chair, and dust drifting in the beams. The still parts are
-  // drawn once; every frame adds the light strip's pulse and the dust.
-  let roomStill = null, roomKey = '';
-  function drawRoom(now) {
-    const w = size.width, h = size.height, { band, chair } = room(region, h);
-    const key = `${bg.width}x${bg.height}|${band.top}|${band.bottom}|${band.left}|${band.width}`;
-    if (key !== roomKey) {
-      roomStill ||= document.createElement('canvas');
-      roomStill.width = bg.width; roomStill.height = bg.height;
-      const real = g;
-      g = roomStill.getContext('2d');
-      drawRoomStill(w, h, band, chair);
-      g = real;
-      roomKey = key;
-    }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, bg.width, bg.height);
-    g.drawImage(roomStill, 0, 0);
-    g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    const foot = band.bottom + 22, pulse = reduced ? .8 : .7 + .3 * Math.sin(now * 1.6);
-    light(g, () => {
-      // The light strip along the foot of the wall.
-      const strip = g.createLinearGradient(0, foot - 10, 0, foot + 10);
-      strip.addColorStop(0, 'rgba(232, 37, 63, 0)'); strip.addColorStop(.5, `rgba(232, 37, 63, ${(.55 * pulse).toFixed(3)})`); strip.addColorStop(1, 'rgba(232, 37, 63, 0)');
-      g.fillStyle = strip;
-      g.fillRect(0, foot - 10, w, 20);
-      g.fillStyle = `rgba(255, 120, 135, ${(.9 * pulse).toFixed(3)})`;
-      g.fillRect(0, foot - .75, w, 1.5);
-      // Dust in the beams.
-      if (!reduced) {
-        for (let i = 0; i < 46; i++) {
-          const x = (noise(i, 31) * w + now * (6 + 10 * noise(i, 32))) % w;
-          const y = band.top + ((noise(i, 33) * (h - band.top) - now * (4 + 6 * noise(i, 34))) % (h - band.top) + (h - band.top)) % (h - band.top);
-          const a = (.15 + .35 * noise(i, 35)) * (.6 + .4 * Math.sin(now * (.7 + noise(i, 36)) + i));
-          g.fillStyle = `rgba(255, 236, 214, ${Math.max(0, a).toFixed(3)})`;
-          const r = .6 + noise(i, 37) * 1.1;
-          g.fillRect(x - r / 2, y - r / 2, r, r);
-        }
+  // The stands: for each one near the camera, its big screen (two posts, a black bezel, the face lit
+  // until the game shows on it, light spilling on the ground) and its three stepped rows of benches.
+  function drawStands(dist) {
+    const sc = STAND.screen, camX = cam.loc[0];
+    for (let k = 0; k < stands.length; k++) {
+      const x0 = standX(k);
+      if (Math.abs(x0 - camX) > STAND.gap * 1.2) continue;
+      const y0 = -dist, sy = y0 + sc.y, at = (x, y, z) => P([x0 + x, y, z]);
+      const quadW = (pts, fill) => { if (!inFront(...pts)) return; g.fillStyle = fill; polygon(g, pts); g.fill(); };
+      light(g, () => {
+        const pool = [at(-sc.w / 2 - 1, sy + .2, .01), at(sc.w / 2 + 1, sy + .2, .01), at(sc.w / 2 + 3, y0 + 3, .01), at(-sc.w / 2 - 3, y0 + 3, .01)];
+        if (!inFront(...pool)) return;
+        g.fillStyle = 'rgba(126, 231, 255, .07)';
+        polygon(g, pool);
+        g.fill();
+      });
+      for (const side of [-1, 1]) quadW([at(side * sc.w * .3 - .25, sy, 0), at(side * sc.w * .3 + .25, sy, 0), at(side * sc.w * .3 + .25, sy, sc.z + .2), at(side * sc.w * .3 - .25, sy, sc.z + .2)], '#141210');
+      quadW([at(-sc.w / 2 - .35, sy - .05, sc.z - .3), at(sc.w / 2 + .35, sy - .05, sc.z - .3), at(sc.w / 2 + .35, sy - .05, sc.z + sc.h + .3), at(-sc.w / 2 - .35, sy - .05, sc.z + sc.h + .3)], '#050505');
+      const face = [at(-sc.w / 2, sy, sc.z), at(sc.w / 2, sy, sc.z), at(sc.w / 2, sy, sc.z + sc.h), at(-sc.w / 2, sy, sc.z + sc.h)];
+      if (inFront(...face)) {
+        g.fillStyle = vertical(g, face[2].y, face[0].y, [[0, '#123543'], [1, '#081a22']]);
+        polygon(g, face);
+        g.fill();
       }
-    });
-  }
-  function drawRoomStill(w, h, band, chair) {
-    g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = vertical(g, 0, h, [[0, '#0a0908'], [.6, '#100e0d'], [1, '#070606']]);
-    g.fillRect(0, 0, w, h);
-    const cx = band.left + band.width / 2, cy = (band.top + band.bottom) / 2, foot = band.bottom + 22;
-    // Spotlights from the ceiling rig, between and either side of the screens.
-    light(g, () => {
-      for (let i = 0; i < 6; i++) {
-        const x = band.left + band.width * (.08 + i * .168), top = 0, spread = w * .07;
-        const cone = g.createLinearGradient(0, top, 0, h);
-        cone.addColorStop(0, 'rgba(255, 238, 214, .1)'); cone.addColorStop(.7, 'rgba(255, 238, 214, .03)'); cone.addColorStop(1, 'rgba(255, 238, 214, 0)');
-        g.fillStyle = cone;
-        g.beginPath(); g.moveTo(x - 6, top); g.lineTo(x + 6, top); g.lineTo(x + spread, h); g.lineTo(x - spread, h); g.closePath(); g.fill();
-        g.fillStyle = 'rgba(255, 244, 226, .7)';
-        g.fillRect(x - 7, 0, 14, 3);
-      }
-      // The screens' glow on the room.
-      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * .7);
-      glow.addColorStop(0, 'rgba(120, 200, 230, .12)'); glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
-      g.fillStyle = glow;
-      g.fillRect(0, 0, w, h);
-    });
-    // The screen wall's bezel: a black slab with a fine bright edge.
-    const pad = 16, x0 = band.left - pad, y0 = band.top - pad, bw = band.width + 2 * pad, bh = band.bottom - band.top + 2 * pad;
-    g.fillStyle = '#040404';
-    g.beginPath(); g.roundRect(x0, y0, bw, bh, 22); g.fill();
-    g.strokeStyle = 'rgba(255, 255, 255, .1)';
-    g.lineWidth = 1;
-    g.stroke();
-    // The polished floor: a mirror of the screen wall, fading out towards you.
-    const fy = foot + 1;
-    g.fillStyle = vertical(g, fy, h, [[0, '#121010'], [1, '#090808']]);
-    g.fillRect(0, fy, w, h - fy);
-    light(g, () => {
-      g.fillStyle = vertical(g, fy, fy + (h - fy) * .7, [[0, 'rgba(130, 205, 230, .14)'], [1, 'rgba(130, 205, 230, 0)']]);
-      g.fillRect(x0 + 20, fy, bw - 40, (h - fy) * .7);
-      // A pool of light round your chair.
-      const pool = g.createRadialGradient(chair.x, h, 0, chair.x, h, chair.tall * 1.1);
-      pool.addColorStop(0, 'rgba(255, 214, 170, .16)'); pool.addColorStop(1, 'rgba(255, 214, 170, 0)');
-      g.fillStyle = pool;
-      g.fillRect(chair.x - chair.tall * 1.2, h - chair.tall * 1.2, chair.tall * 2.4, chair.tall * 1.2);
-    });
-    const r = Math.hypot(w, h) / 2, vignette = g.createRadialGradient(w / 2, h * .45, r * .5, w / 2, h * .45, r);
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)'); vignette.addColorStop(1, 'rgba(0, 0, 0, .6)');
-    g.fillStyle = vignette;
-    g.fillRect(0, 0, w, h);
-  }
-
-  // Your bot inside: it comes in where it walked through the door and hops into its chair in the
-  // bottom left, then sits back and watches, its head turned to your game.
-  function seated(bot, now, s) {
-    const { chair } = room(region, size.height);
-    const end = orbit(hqView(region)), q = end.project([0, 0, 0]);
-    const K0 = end.f * DESIGN.unit * BOT.me / q.depth, K1 = chair.tall * DESIGN.unit, u = s.sit;
-    const K = Math.exp(lerp(Math.log(K0), Math.log(K1), u));
-    const hopUp = Math.sin(u * Math.PI) * .2 * region.height;
-    let sy = 1;
-    const tilt = -2.5 * u + look * 3;
-    if (!reduced) {
-      if (u > .85 && u < 1) sy = 1 - .1 * Math.sin((u - .85) / .15 * Math.PI);
-      if (u >= 1) sy = 1 + .015 * Math.sin(now * TAU / 3.6 + bot.phase * 3);
+      // Benches, the row nearest the screen first: each a step with a red seat along its top.
+      STAND.rows.forEach(([ry, rz]) => {
+        const half = STAND.width / 2, yb = y0 + ry + .6, yf = y0 + ry - .6, top = Math.max(.12, rz);
+        quadW([at(-half, yb, 0), at(half, yb, 0), at(half, yb, top), at(-half, yb, top)], '#211d1b');
+        quadW([at(-half, yf, top), at(half, yf, top), at(half, yb, top), at(-half, yb, top)], '#3a3431');
+        quadW([at(-half, yf + .15, top + .01), at(half, yf + .15, top + .01), at(half, yf + .55, top + .01), at(-half, yf + .55, top + .01)], '#a60d26');
+      });
     }
-    return { x: lerp(q.x, chair.x, u), y: lerp(q.y, chair.y, u), depth: 1, K, lift: hopUp, alpha: 1, tilt, sy, sx: 1 / Math.sqrt(Math.max(.6, sy)),
-      world: [0, 0, 0], air: 0, port: null, turned: 1, seat: true };
-  }
-
-  // A red gaming chair seen from behind: armrests either side and a back over the lower part of the
-  // bot, narrower than the bot so the eye that peeks round its side shows. Sized to the bot's shape.
-  function drawChair(shape, d) {
-    // The chair stands in its place from the moment you are inside; the bot hops into it.
-    const { chair } = room(region, size.height);
-    const k = chair.tall * DESIGN.unit, W = shape.w * k, back = ROOM.back * shape.h * k, cx = chair.x, cy = chair.y;
-    ctx.setTransform(d, 0, 0, d, 0, 0);
-    ctx.globalAlpha = 1;
-    for (const side of [-1, 1]) {
-      const ax = cx + side * W * .62;
-      ctx.fillStyle = '#2a2523';
-      ctx.beginPath();
-      ctx.roundRect(ax - W * .08, cy - back * 1.05, W * .16, back * 1.4, W * .06);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, .12)';
-      ctx.fillRect(ax - W * .06, cy - back * 1.02, W * .12, Math.max(1, W * .02));
-    }
-    const width = W * ROOM.width, left = cx - width / 2, top = cy - back;
-    const fill = ctx.createLinearGradient(0, top, 0, cy + back * .4);
-    fill.addColorStop(0, '#e0283f'); fill.addColorStop(.5, '#b30d28'); fill.addColorStop(1, '#6e0818');
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.roundRect(left, top, width, back * 1.4, [W * .18, W * .18, 0, 0]);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, .28)';
-    ctx.lineWidth = Math.max(1, W * .015);
-    ctx.beginPath();
-    ctx.roundRect(left + W * .02, top + W * .02, width - W * .04, back * 1.4, [W * .16, W * .16, 0, 0]);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(40, 0, 10, .35)';
-    for (const f of [-.16, .16]) { ctx.beginPath(); ctx.moveTo(cx + f * W, top + back * .25); ctx.lineTo(cx + f * W, cy + back * .4); ctx.stroke(); }
   }
 
   // --- Portals ------------------------------------------------------------------------------------
@@ -931,7 +804,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     ctx.setTransform(cos * a * d, sin * a * d, -sin * e * d, cos * e * d, p.x * d, (p.y - p.lift) * d);
   }
   function drawFront(bot, p, alpha, now, d) {
-    const look = bot.entry.look, level = levelOf(bot, p, d, false), body = sheet(bot.shape, look.color, false, level);
+    const look = bot.entry.look, level = levelOf(bot, p, d, false), body = sheet(look.color, false, level);
     if (!body) return false;
     ctx.globalAlpha = alpha;
     place(p, d);
@@ -947,12 +820,13 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       gx = .55 * Math.sin(now * .37 + bot.phase * 5);
       gy = .3 * Math.sin(now * .23 + bot.phase * 3) - .1;
     }
-    ctx.drawImage(f, face.x + gx * 2.4, -bot.shape.eyes + face.y + gy * 1.6, face.w, face.h);
+    const m = HERO.eye;
+    ctx.drawImage(f, HERO.mid + (face.x + gx * 1.05) * m, -HERO.eyes + (face.y + gy * .9) * m, face.w * m, face.h * m);
     return true;
   }
   // Your bot from behind.
   function drawBack(bot, p, alpha, d) {
-    const body = sheet(bot.shape, bot.entry.look.color, true, levelOf(bot, p, d, true));
+    const body = sheet(bot.entry.look.color, true, levelOf(bot, p, d, true));
     if (!body) return false;
     ctx.globalAlpha = alpha;
     place(p, d);
@@ -963,7 +837,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   function drawPeek(bot, p, alpha, d) {
     const turn = Math.abs(look);
     if (turn <= .06) return;
-    const side = Math.sign(look), ew = DESIGN.eye[0] * (.25 + .35 * turn), eh = DESIGN.eye[1];
+    const side = Math.sign(look), ew = EYE.w * HERO.eye * (.25 + .35 * turn), eh = EYE.h * HERO.eye;
     place(p, d);
     ctx.globalAlpha = alpha * clamp((turn - .06) / .15, 0, 1);
     ctx.fillStyle = lightColour(bot.entry.look.color) ? INK : '#fbf8f3';
@@ -977,52 +851,70 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     if (dead || !size || !region) return;
     if (paused) stamp = pausedAt;
     const now = (stamp - t0) / 1000;
-    const busy = mode === 'start' || [...bots.values()].some(bot => bot.spawnT !== null || bot.leaveT || bot.from);
+    const sliding = mode === 'stands' && standAt !== standGoal;
+    const busy = mode === 'start' || sliding || [...bots.values()].some(bot => bot.spawnT !== null || bot.leaveT || bot.from);
     if (!reduced && !paused && !busy && stamp - lastDraw < interval - 2) { request(); return; }
     const dt = lastDraw ? Math.min(.1, (stamp - lastDraw) / 1000) : 0;
     lastDraw = stamp;
     const started = performance.now();
-    // The camera, and how far the HQ is.
-    let hq = null;
-    inside = null;
-    if (mode === 'march') { cam = orbit(marchView(region)); scene.classList.remove('is-arrived'); }
-    else {
+    // The camera: in front of you in the waiting room; at the start of the round swinging round
+    // behind you, following the walk and rising behind your stand; then at the stand you are looking
+    // at, sliding along to the next.
+    let dist = null, screens = 0;
+    if (mode === 'march') cam = orbit(marchView(region));
+    else if (mode === 'start') {
       const s = startAt(now - startT);
-      const view = lerpView(marchView(region), hqView(region), s.swing);
-      cam = orbit(view);
-      hq = s.hq;
-      if (s.walking) travel += lastHq - s.hq;
-      lastHq = s.hq;
+      const walkCam = orbit(lerpView(marchView(region), hqView(region), s.swing));
+      cam = s.settle > 0 ? lerpCam(walkCam, standCam(region, 0), s.settle) : walkCam;
+      dist = s.dist;
+      if (s.walking) travel += lastDist - s.dist;
+      lastDist = s.dist;
       // A stride of 1.6 m at the walk's pace, against the march's STEP.
       walkRate = STEP / (1.6 / s.pace);
-      // Past the door (under the flash) the picture is the room inside.
-      if (s.inside >= .5) inside = s;
-      if (s.done && mode === 'start') mode = 'hq';
-      // Only touch the page when the value changes: a style change every frame costs a restyle.
-      const shown = s.screens.toFixed(2);
-      if (shown !== screensShown) { screensShown = shown; scene.style.setProperty('--hq-screens', shown); scene.classList.toggle('is-arrived', s.screens >= .99); }
+      screens = s.screens;
+      if (s.done) mode = 'stands';
+    } else {
+      standAt += (standGoal - standAt) * (1 - Math.exp(-dt * 7));
+      if (Math.abs(standGoal - standAt) < .002) standAt = standGoal;
+      cam = standCam(region, standAt);
+      dist = STAND.final;
+      screens = 1;
     }
     if (mode === 'march' && !reduced) travel += dt * PACE;
+    // How far round behind the bots the camera has come (0 in front of them, 1 behind).
+    const fy = cam.target[1] - cam.loc[1], fl = Math.hypot(cam.target[0] - cam.loc[0], fy) || 1;
+    camTurned = clamp((.25 - fy / fl) / .5, 0, 1);
+    const key = `${size.width}x${size.height}|${[...cam.loc, ...cam.target, cam.f, cam.cx, cam.cy].map(v => v.toFixed(3)).join()}`;
+    if (key !== camKey) { camKey = key; camVersion++; }
+    // The page puts each game on its stand's screen; tell it where they are (and which stand you are
+    // looking at) whenever that changes. Only touch the page on a change: a restyle every frame costs.
+    const shown = screens.toFixed(2);
+    if (shown !== screensShown) { screensShown = shown; scene.style.setProperty('--hq-screens', shown); scene.classList.toggle('is-arrived', screens >= .99); }
+    if (mode !== 'march' && stands.length) {
+      const near = [];
+      for (let k = 0; k < stands.length; k++) {
+        const x0 = standX(k);
+        if (Math.abs(x0 - cam.loc[0]) > STAND.gap * 1.2) {
+          for (const bot of bots.values()) if (bot.stand === k && k !== mine) { bot.tag?.remove(); bots.delete(bot.key); }
+          continue;
+        }
+        if (mode === 'stands' && Math.abs(x0 - cam.loc[0]) < STAND.gap * .8) standBots(k);
+        near.push({ index: k, mine: k === mine, rect: screenRect(cam, -x0 / STAND.gap, dist) });
+      }
+      if (camVersion !== reported) { reported = camVersion; onScreens(near); onStand(standIndex()); }
+    }
     // Beamed-out bots leave for good.
     for (const bot of [...bots.values()]) {
       if (bot.leaveT && now >= bot.leaveT && (reduced || now - bot.leaveT > (bot.fade ? .35 : LEAVE))) { bot.tag?.remove(); bots.delete(bot.key); if (hovered === bot) hovered = null; }
     }
-    const key = `${size.width}x${size.height}|${Object.values(cam.view).join()}`;
-    if (key !== camKey) { camKey = key; camVersion++; }
-    if (inside) drawRoom(now); else drawWorld(now, hq);
+    drawWorld(now, dist);
     // A few random hops keep the march alive.
     const list = [...bots.values()];
     if (!reduced && list.length && mode === 'march') {
       hopClock += dt * Math.min(3, .08 * list.length) * 2 * Math.random();
       while (hopClock >= 1) { hopClock -= 1; hop(list[Math.floor(Math.random() * list.length)], now, .5 + Math.random() * .4); }
     }
-    // Your bot turns its head towards your game's screen.
-    const me = list.find(bot => bot.me);
-    if (me && mode !== 'march') {
-      const at = inside ? room(region, size.height).chair : cam.project([0, 0, 0]);
-      const want = gazeX === null ? 0 : clamp((gazeX - at.x) / (size.width * .3), -1, 1);
-      look += (want - look) * Math.min(1, dt * 5);
-    } else look = 0;
+    look = 0;
     gaze = pointer ? (gaze ? [lerp(gaze[0], pointer[0], .25), lerp(gaze[1], pointer[1], .25)] : [...pointer]) : null;
     const d = size.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1031,10 +923,9 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const poses = [];
     for (const bot of list) {
       if (bot.spawnT !== null && now < bot.spawnT) continue;
-      if (inside && !bot.me) continue;
-      const p = inside && bot.me ? seated(bot, now, inside) : pose(bot, now);
+      const p = pose(bot, now);
       // As the camera swings round it passes through the rows behind you: skip a bot that close.
-      if (p.depth < (bot.me || mode === 'march' ? .3 : 3.5)) continue;
+      if (p.depth < (bot.me || mode === 'march' || bot.stand !== undefined ? .3 : 3.5)) continue;
       poses.push([bot, p]);
     }
     poses.sort((a, b) => b[1].depth - a[1].depth);
@@ -1045,7 +936,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       ctx.setTransform(d, 0, 0, d, 0, 0);
       if (p.port) drawPortal(p, p.port, bot.me, now);
       if (p.alpha <= .01) continue;
-      if (!p.seat && bot.shape.w * p.K >= 10) {
+      if (bot.shape.w * p.K >= 10) {
         const s = p.air ? cam.project(p.world) : p;
         const k = p.air ? cam.f * DESIGN.unit * (bot.me ? BOT.me : 1) / s.depth : p.K, w = bot.shape.w * 1.25;
         ctx.globalAlpha = .55 * p.alpha * (1 - clamp(p.air / 3, 0, .8));
@@ -1055,21 +946,6 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       const front = 1 - p.turned;
       if (front > 0 && !drawFront(bot, p, p.alpha * front, now, d)) loading = true;
       if (p.turned > 0 && !drawBack(bot, p, p.alpha * p.turned, d)) loading = true;
-      if (p.turned > 0 && !p.seat) drawPeek(bot, p, p.alpha * p.turned, d);
-    }
-    // Your chair, over the lower part of your bot.
-    const sitter = inside && poses.find(([bot]) => bot.me);
-    if (sitter) {
-      drawChair(sitter[0].shape, d);
-      drawPeek(sitter[0], sitter[1], 1, d);
-    }
-    // The warm light of the doorway hides the cut from the road to the room.
-    const flash = mode === 'march' ? 0 : startAt(now - startT).flash;
-    if (flash > .005) {
-      ctx.globalAlpha = 1;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = `rgba(255, 236, 214, ${(flash * .96).toFixed(3)})`;
-      ctx.fillRect(0, 0, fg.width, fg.height);
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1127,6 +1003,10 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     if (mode === 'march') {
       for (const [bot, p] of poses) if (p.alpha > .5 && !bot.leaveT && (bot.me || (bot.rank && bot.rank <= 3))) show.set(bot, bot.me ? 'me' : 'star');
       for (const bot of [pinned, hovered]) if (bot && bots.get(bot.key) === bot && !bot.leaveT) show.set(bot, 'peek');
+    } else if (mode === 'stands') {
+      // At a stand: the names of everyone in that game.
+      const k = standIndex();
+      for (const [bot, p] of poses) if (p.alpha > .5 && (bot.stand === k || (bot.me && k === mine))) show.set(bot, bot.me ? 'me' : 'seat');
     }
     for (const [key, tag] of tags) {
       const bot = bots.get(key);
@@ -1199,6 +1079,13 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     get mode() { return mode; },
     // Screen x (scene px) of your game's screen, which your bot turns to; null to look straight ahead.
     setGaze(x) { gazeX = x; request(); },
+    setStands,
+    go,
+    get stand() { return standIndex(); },
+    // Where the stands' big screens are ([{ index, mine, rect }], CSS px) and which stand the camera
+    // is at, whenever they change.
+    onScreens(fn) { onScreens = fn; reported = -1; request(); },
+    onStand(fn) { onStand = fn; reported = -1; },
     // Stop and start every animation (the pause button); paused, time stands still.
     setPaused(on) {
       if (on === paused) return;

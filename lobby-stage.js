@@ -1,9 +1,9 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours, room } from './lobby-march.js?v=14';
-import { createMarchView } from './lobby-march-view.js?v=14';
-import { createHqScreens } from './lobby-hq.js?v=14';
+import { assignPlaces, honours } from './lobby-march.js?v=15';
+import { createMarchView } from './lobby-march-view.js?v=15';
+import { createStandsUI } from './lobby-stands.js?v=15';
 
 const ASSETS = 'static/hero/';
 // The launch page's picture of a town, by its name (Bodø -> bodo); null for towns without one.
@@ -16,9 +16,9 @@ const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colou
 
 // The lobby stage (lobby-march.js). While check-in is open your bot stands in front on a road and
 // everyone else who checked in marches behind it, the best-rated closest, each newcomer dropped in by
-// a portal. When the round starts the others beam off to their games, the camera swings round behind
-// your bot and it walks up the road and into the HQ, where it sits down in front of a wall of screens,
-// one per game of the round, and keeps looking at yours.
+// a portal. When the round starts the others beam off to their games, the bots of your game beam in
+// beside you, and you all walk up the road to your stand and take your seats facing a big screen with
+// your game on it. Every game of the round has its stand; arrows at the top go from one to the next.
 export function createLobbyStage(section) {
   const scene = section.querySelector('[data-lobby-scene]');
   const lineup = section.querySelector('#match-roster');
@@ -28,7 +28,11 @@ export function createLobbyStage(section) {
   const lazy = new Set();
   const B = META.bot;
   const view = scene ? createMarchView(scene, { meta: META, sprite, reduced }) : null;
-  const screens = scene ? createHqScreens(scene, { reduced, onMove: x => view.setGaze(x), art: townArt }) : null;
+  const stands = scene ? createStandsUI(scene, { reduced, art: townArt, go: (by, home) => view.go(by, home) }) : null;
+  if (stands) {
+    view.onScreens(list => stands.place(list));
+    view.onStand(index => stands.current(index));
+  }
   // The scene never stops moving on its own: a button stops and starts it (not needed without motion).
   const pause = scene && !reduced ? Object.assign(document.createElement('button'), { type: 'button', className: 'lobby-motion' }) : null;
   if (pause) {
@@ -67,20 +71,20 @@ export function createLobbyStage(section) {
     view.show(true);
     const playing = Boolean(match && ['running', 'finished'].includes(match.status) && match.games.length);
     scene.classList.toggle('is-hq', playing);
-    // Inside the HQ the lobby copy steps aside: the screens and your bot have the picture.
+    // At the stands the lobby copy steps aside: the stands and their screens have the picture.
     section.classList.toggle('is-hq', playing);
     if (playing) {
+      // Only games under way (or done) get a stand; ones still waiting to start do not, except yours.
+      const games = match.games.filter(game => game.status !== 'queued' || game.code === match.mine);
+      const yours = games.findIndex(game => game.code === match.mine);
+      view.setStands(games.map(game => ({ code: game.code, players: (game.players || []).map(p => ({ key: String(p.accountId), look: p.look, name: p.name, me: Boolean(p.me) })) })), yours);
       if (view.mode === 'march') view.start({ direct: !marched });
-      // Only your bot stays (it keeps the key it had in the waiting room).
-      view.update(match.me ? [{ key: 'me', look: match.me.look, me: true, place: 0, rank: 0, rating: null, label: () => ({ name: match.me.name, owner: 'You' }) }] : []);
-      screens.place(room(r, box.height).band);
-      // Only games under way (or done): ones still waiting to start stay off the wall, except yours.
-      screens.set(match.games.filter(game => game.status !== 'queued' || game.code === match.mine), match.mine);
-      screens.show(true);
+      stands.set(games, match.mine);
+      stands.show(true);
       return;
     }
     if (view.mode !== 'march') view.march();
-    screens.show(false);
+    stands.show(false);
     marched = true;
     const items = [...lineup.children].filter(li => !li.classList.contains('match-roster-more'));
     const ratings = items.map(rating), ranks = honours(ratings);
