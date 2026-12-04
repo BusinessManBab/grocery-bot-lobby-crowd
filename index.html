@@ -11,9 +11,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="css/site-base.css">
 <link rel="stylesheet" href="css/garage.css">
-<link rel="stylesheet" href="css/match-lobby.css?v=15">
+<link rel="stylesheet" href="css/match-lobby.css?v=16">
 <!-- The game's character design (public/static/grocery-bot.js), as on every grocerybot.no page. -->
-<script src="grocery-bot.js?v=15" defer></script>
+<script src="grocery-bot.js?v=16" defer></script>
 <style>
 /* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
 :root {
@@ -72,7 +72,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 <body>
 <header class="band">
   <div class="band-inner">
-    <div class="lockup">Grocery Bot <small>Lobby preview · build 15</small></div>
+    <div class="lockup">Grocery Bot <small>Lobby preview · build 16</small></div>
     <div class="controls" role="group" aria-label="Players checked in">
       <span id="players-label">Players</span>
       <div class="seg" id="counts">
@@ -115,7 +115,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 </main>
 
 <script type="module">
-import { createLobbyStage } from './lobby-stage.js?v=15';
+import { createLobbyStage } from './lobby-stage.js?v=16';
 
 const section = document.getElementById('match-lobby');
 const stage = createLobbyStage(section);
@@ -173,6 +173,7 @@ function setCount(n) {
 
 // The round: one game per ten players, on the real maps; yours is one of them.
 const MAPS = ['Oslo', 'Bergen', 'Trondheim', 'Tromsø', 'Bodø', 'Molde', 'Kongsberg', 'Grimstad'];
+const TOWN_IDS = ['oslo', 'bergen', 'trondheim', 'tromso', 'bodo', 'molde', 'kongsberg', 'grimstad'];
 const me = { look: people[0].look, name: people[0].name };
 let match = null;
 function startRound() {
@@ -182,7 +183,7 @@ function startRound() {
   const games = Array.from({ length: n }, (_, i) => {
     const code = (0x1a2b3c4d + i * 0x9e3779b1 >>> 0).toString(16).toUpperCase().slice(0, 6);
     const players = entries.slice(i * 10, i * 10 + 10).map(({ person }) => ({ accountId: person.id, look: person.look, name: person.name, me: person.me }));
-    return { code, map: MAPS[i % MAPS.length], status: i === n - 1 && n > 2 ? 'queued' : 'running', href: `#game-${code}`, players };
+    return { code, map: MAPS[i % MAPS.length], town: TOWN_IDS[i % TOWN_IDS.length], status: i === n - 1 && n > 2 ? 'queued' : 'running', href: `#game-${code}`, players };
   });
   // The roster moves into the game cards, as on the real page: the waiting room empties.
   for (const entry of entries) entry.node.remove();

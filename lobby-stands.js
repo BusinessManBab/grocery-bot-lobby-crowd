@@ -1,6 +1,6 @@
 // The round's stands on the page: arrows at the top to go from stand to stand (round in a loop, back
-// to yours), and on each stand's big screen its game: the town's picture, LIVE, the map, a link to
-// watch it and its id. lobby-march-view.js says where the screens are (onScreens) and which stand
+// to yours), and on each stand's big screen its game: the match at its start (the town's game map,
+// lobby-minimap.js), LIVE, the map's name, a link to watch it and its id. lobby-march-view.js says where the screens are (onScreens) and which stand
 // the camera is at (onStand); this puts the game on each screen and moves the camera on request.
 
 // A touchpad or wheel moves one stand per WHEEL_STEP px of scrolling; the rest of that gesture (a
@@ -25,7 +25,7 @@ const el = (tag, className, text) => {
   return node;
 };
 
-export function createStandsUI(scene, { reduced = false, art = () => null, go = () => {} } = {}) {
+export function createStandsUI(scene, { reduced = false, art = () => null, start = () => Promise.resolve(null), go = () => {} } = {}) {
   const nav = el('nav', 'lobby-stands-nav');
   nav.setAttribute('aria-label', 'Games in this round');
   nav.hidden = true;
@@ -71,8 +71,14 @@ export function createStandsUI(scene, { reduced = false, art = () => null, go = 
     c.action.setAttribute('aria-label', `${watch}: ${name}, game ${game.code}`);
     c.live.hidden = finished || !open;
     c.node.classList.toggle('is-mine', game.code === mine);
-    const url = game.map ? art(game.map) : null;
-    c.node.style.setProperty('--art', url ? `url("${url}")` : 'none');
+    // The match at its start (the town's game map), with the town's picture until that is drawn.
+    if (!c.drawn || c.town !== game.town) {
+      c.drawn = true;
+      c.town = game.town;
+      const url = game.map ? art(game.map) : null;
+      c.node.style.setProperty('--art', url ? `url("${url}")` : 'none');
+      if (game.town) start(game.town).then(shot => { if (shot && c.town === game.town) { c.node.style.setProperty('--art', `url("${shot}")`); c.node.classList.add('has-start'); } });
+    }
     return c;
   }
 

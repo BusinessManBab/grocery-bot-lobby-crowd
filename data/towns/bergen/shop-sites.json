@@ -1,0 +1,468 @@
+{
+  "town": "bergen",
+  "source": "NorgesGruppen public store locator, NGG IntStore",
+  "verifiedAt": "2026-11-22T19:49:14.113757+00:00",
+  "branding": "Source names are provenance only; player-facing name is Grocery Bot shop",
+  "assignment": "seeded-without-replacement; persist chosen sites with the match",
+  "selection": "Official NorgesGruppen store-locator sites (public/data/shop-sites on finalized-maps) inside the play area (town.json build.area); home node = an access node at the store coordinates (map.json shop_access_connections)",
+  "sites": [
+    {
+      "id": "ng-gln-7080000010882",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.328204865552216,
+        60.402378159477124
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080000010882",
+        "chainId": "1220",
+        "name": "Joker Sandviken",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-sandviken",
+        "address": "Gjeble Pederssøns gate 13",
+        "lastChanged": "2026-11-02T15:07:49.0000000+01:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080000028054",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.324619581428642,
+        60.39292128480297
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080000028054",
+        "chainId": "1300",
+        "name": "Lerøy Mat",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1300",
+        "storeUrl": "https://meny.no/finn-butikk/leroy-mat",
+        "address": "Torgallmenningen 8",
+        "lastChanged": "2026-10-13T09:28:13.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080000584130",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.325598229203424,
+        60.399752542520744
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080000584130",
+        "chainId": "1300",
+        "name": "MENY Støletorget",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1300",
+        "storeUrl": "https://meny.no/finn-butikk/meny-stoletorget",
+        "address": "Stølegaten 15A",
+        "lastChanged": "2026-11-20T09:03:22.0000000+01:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080000761821",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.348795661089201,
+        60.375413731551326
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080000761821",
+        "chainId": "1100",
+        "name": "KIWI 803 Jonas Lies Vei",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-803-jonas-lies-vei",
+        "address": "Jonas Lies vei 62",
+        "lastChanged": "2026-10-11T11:41:56.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001096151",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.323726452941854,
+        60.39986238145956
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001096151",
+        "chainId": "1100",
+        "name": "KIWI 878 Birkebeinersenteret",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-878-birkebeinersenteret",
+        "address": "Nye Sandviksveien 9",
+        "lastChanged": "2026-10-13T09:28:18.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001103729",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.3113394295517,
+        60.39742446832102
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001103729",
+        "chainId": "1100",
+        "name": "KIWI 880 Strandgaten Bergen",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-880-strandgaten-bergen",
+        "address": "Strandgaten 204",
+        "lastChanged": "2026-10-13T09:28:08.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001106393",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.314636101286042,
+        60.391414168224664
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001106393",
+        "chainId": "1100",
+        "name": "KIWI 881 Nøstet",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-881-nostet",
+        "address": "Nøstegaten 31",
+        "lastChanged": "2026-11-04T00:55:37.0000000+01:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001270056",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.327942769702329,
+        60.39323828025135
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001270056",
+        "chainId": "1100",
+        "name": "KIWI 826 Allehelgensgate",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-826-allehelgensgate",
+        "address": "ALLEHELGENS GATE 2",
+        "lastChanged": "2026-10-11T15:17:04.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001341596",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.327623069686944,
+        60.387224978234244
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001341596",
+        "chainId": "1100",
+        "name": "KIWI 813 Strømgaten",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-813-stromgaten",
+        "address": "Strømgaten 38",
+        "lastChanged": "2026-10-11T15:38:02.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001393014",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.32290585409414,
+        60.40841431049206
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001393014",
+        "chainId": "1220",
+        "name": "Joker Sandvikstorget",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-sandvikstorget",
+        "address": "Sandvikstorget 11",
+        "lastChanged": "2026-11-18T13:21:59.0000000+01:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001444556",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.324588685835113,
+        60.37967199393143
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001444556",
+        "chainId": "1100",
+        "name": "KIWI 833 Damsgårdssundet",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-833-damsgardssundet",
+        "address": "Damsgårdsveien 62",
+        "lastChanged": "2026-10-10T15:10:42.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001466107",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.323382652819028,
+        60.38343133077433
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001466107",
+        "chainId": "1220",
+        "name": "Joker Spilde",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-spilde",
+        "address": "THORMØHLENSGATE 28",
+        "lastChanged": "2026-10-10T15:36:51.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001492984",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.351650792190872,
+        60.37946591003684
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001492984",
+        "chainId": "1220",
+        "name": "Joker Møllendal",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-mollendal",
+        "address": "Møllendalsveien 62",
+        "lastChanged": "2026-10-10T15:51:26.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080003452580",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.334859440610663,
+        60.375839251122635
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080003452580",
+        "chainId": "1100",
+        "name": "KIWI 818 Bøhmergaten",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-818-bohmergaten",
+        "address": "Bøhmergaten 44",
+        "lastChanged": "2026-10-11T15:23:59.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080003500137",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.342356515506819,
+        60.37349865365532
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080003500137",
+        "chainId": "1210",
+        "name": "SPAR Kronstadparken",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/spar-kronstadparken",
+        "address": "Bjørnsons gate 5",
+        "lastChanged": "2026-10-11T15:30:59.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080004279087",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.311889599633743,
+        60.38166671694569
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080004279087",
+        "chainId": "1210",
+        "name": "SPAR Karensfryd",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/spar-karensfryd",
+        "address": "Frydenbølien 17",
+        "lastChanged": "2026-10-10T16:15:29.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080011117747",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.331814868489117,
+        60.389237290203084
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080011117747",
+        "chainId": "1300",
+        "name": "MENY Bergen Storsenter",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1300",
+        "storeUrl": "https://meny.no/finn-butikk/meny-bergen-storsenter",
+        "address": "Strømgaten 8",
+        "lastChanged": "2026-10-10T18:52:06.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080011141209",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        5.320939189368604,
+        60.391624323583024
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080011141209",
+        "chainId": "1210",
+        "name": "SPAR Vaskerelven",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/spar-vaskerelven",
+        "address": "Vaskerelven 4",
+        "lastChanged": "2026-10-21T09:30:58.0000000+02:00"
+      }
+    }
+  ],
+  "osmCrossCheck": {
+    "tool": "tools/map3d/import_shop_sites.py (finalized-maps) over the preview's game-map.json bounds",
+    "rawResponse": "shop-pois-osm.json (Overpass via maps.mail.ru; overpass-api.de, kumi.systems and private.coffee were busy)",
+    "osmTimestamp": "2026-11-26T10:39:58Z",
+    "notes": "Every pool site is an official store-locator listing. OSM-only NorgesGruppen-tagged shops in the play area (Nærbutikken) are not in the official listing and are left out.",
+    "matches": [
+      {
+        "siteId": "ng-gln-7080000010882",
+        "osmId": "node/3125949057",
+        "distanceMetres": 5.2
+      },
+      {
+        "siteId": "ng-gln-7080000028054",
+        "osmId": null,
+        "distanceMetres": null
+      },
+      {
+        "siteId": "ng-gln-7080000584130",
+        "osmId": "node/2752578477",
+        "distanceMetres": 13.6
+      },
+      {
+        "siteId": "ng-gln-7080000761821",
+        "osmId": "node/6029984930",
+        "distanceMetres": 8.7
+      },
+      {
+        "siteId": "ng-gln-7080001096151",
+        "osmId": "node/1975651376",
+        "distanceMetres": 9.0
+      },
+      {
+        "siteId": "ng-gln-7080001103729",
+        "osmId": "node/286502510",
+        "distanceMetres": 8.8
+      },
+      {
+        "siteId": "ng-gln-7080001106393",
+        "osmId": "node/1198695662",
+        "distanceMetres": 6.5
+      },
+      {
+        "siteId": "ng-gln-7080001270056",
+        "osmId": "node/2429147842",
+        "distanceMetres": 10.5
+      },
+      {
+        "siteId": "ng-gln-7080001341596",
+        "osmId": "node/1715933279",
+        "distanceMetres": 37.3
+      },
+      {
+        "siteId": "ng-gln-7080001393014",
+        "osmId": "node/4319138390",
+        "distanceMetres": 3.0
+      },
+      {
+        "siteId": "ng-gln-7080001444556",
+        "osmId": "node/6365979414",
+        "distanceMetres": 12.2
+      },
+      {
+        "siteId": "ng-gln-7080001466107",
+        "osmId": "node/2488665146",
+        "distanceMetres": 12.7
+      },
+      {
+        "siteId": "ng-gln-7080001492984",
+        "osmId": "node/6016459887",
+        "distanceMetres": 3.8
+      },
+      {
+        "siteId": "ng-gln-7080003452580",
+        "osmId": "node/6029984931",
+        "distanceMetres": 20.5
+      },
+      {
+        "siteId": "ng-gln-7080003500137",
+        "osmId": "node/4143195279",
+        "distanceMetres": 46.0
+      },
+      {
+        "siteId": "ng-gln-7080004279087",
+        "osmId": "node/307110637",
+        "distanceMetres": 7.3
+      },
+      {
+        "siteId": "ng-gln-7080011117747",
+        "osmId": "node/3975976571",
+        "distanceMetres": 52.7
+      },
+      {
+        "siteId": "ng-gln-7080011141209",
+        "osmId": "node/13786657384",
+        "distanceMetres": 2.4
+      }
+    ]
+  }
+}

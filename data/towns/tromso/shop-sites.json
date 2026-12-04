@@ -1,0 +1,344 @@
+{
+  "town": "tromso",
+  "source": "NorgesGruppen public store locator, NGG IntStore",
+  "verifiedAt": "2026-11-22T19:49:14.113757+00:00",
+  "crossCheck": {
+    "source": "OpenStreetMap / Overpass via tools/map3d/import_shop_sites.py",
+    "osmTimestamp": "2026-11-26T09:48:01Z",
+    "rawResponse": "tromso-grocery-pois.json",
+    "matched": 12,
+    "osmSites": 13,
+    "unmatchedOsm": [
+      "ng-node-13891265454"
+    ]
+  },
+  "branding": "Source names are provenance only; player-facing name is Grocery Bot shop",
+  "assignment": "seeded-without-replacement; persist chosen sites with the match",
+  "use": "tools/build-bot-map-v2.py (town.json build.shop_sites) turns every site inside build.area into a map shop on its own home node",
+  "sites": [
+    {
+      "id": "ng-gln-7080000008339",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.951872364067317,
+        69.64617544827624
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Storgata 25",
+      "source": {
+        "gln": "7080000008339",
+        "chainId": "1210",
+        "name": "EUROSPAR Storgata",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-storgata",
+        "address": "Storgata 25",
+        "lastChanged": "2026-10-13T09:28:37.0000000+02:00",
+        "osm": {
+          "id": "node/8359649293",
+          "url": "https://www.openstreetmap.org/node/8359649293",
+          "name": "Eurospar Storgata",
+          "metres": 43.2
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080000062195",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.964167937588908,
+        69.66990441165652
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Dramsveien 153",
+      "source": {
+        "gln": "7080000062195",
+        "chainId": "1220",
+        "name": "Joker Dramsveien",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-dramsveien",
+        "address": "Dramsveien 153",
+        "lastChanged": "2026-10-13T09:28:54.0000000+02:00",
+        "osm": {
+          "id": "way/693087151",
+          "url": "https://www.openstreetmap.org/way/693087151",
+          "name": "Joker Dramsveien",
+          "metres": 6.6
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080000998722",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.99287429289721,
+        69.64533772784146
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Anton Jakobsens veg 1",
+      "source": {
+        "gln": "7080000998722",
+        "chainId": "1210",
+        "name": "EUROSPAR Tromsdalen",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-tromsdalen",
+        "address": "Anton Jakobsens veg 1",
+        "lastChanged": "2026-10-13T09:28:51.0000000+02:00",
+        "osm": {
+          "id": "node/552248378",
+          "url": "https://www.openstreetmap.org/node/552248378",
+          "name": "Eurospar Tromsdalen",
+          "metres": 15.9
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001136833",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.93329992148914,
+        69.67927730221308
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Ørnevegen 9",
+      "source": {
+        "gln": "7080001136833",
+        "chainId": "1100",
+        "name": "KIWI 153 Håpet",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-153-hapet",
+        "address": "Ørnevegen  9",
+        "lastChanged": "2026-11-04T08:43:13.0000000+01:00",
+        "osm": {
+          "id": "node/1660844138",
+          "url": "https://www.openstreetmap.org/node/1660844138",
+          "name": "Kiwi Håpet",
+          "metres": 50.3
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001270117",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.970089510913844,
+        69.66718314626492
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Stakkevollvegen 41",
+      "source": {
+        "gln": "7080001270117",
+        "chainId": "1210",
+        "name": "EUROSPAR Kræmer",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-kramer",
+        "address": "Stakkevollvegen 41",
+        "lastChanged": "2026-10-11T12:31:35.0000000+02:00",
+        "osm": {
+          "id": "node/3110909033",
+          "url": "https://www.openstreetmap.org/node/3110909033",
+          "name": "Eurospar Kræmer",
+          "metres": 36.8
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001315276",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.943464117098564,
+        69.643728909329
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Balsfjordgata 2",
+      "source": {
+        "gln": "7080001315276",
+        "chainId": "1100",
+        "name": "KIWI 164 Balsfjordgata",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-164-balsfjordgata",
+        "address": "Balsfjordgata 2",
+        "lastChanged": "2026-10-11T15:31:08.0000000+02:00",
+        "osm": {
+          "id": "node/1675837156",
+          "url": "https://www.openstreetmap.org/node/1675837156",
+          "name": "Kiwi Balsfjordgata",
+          "metres": 10.9
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001374174",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.957458731495368,
+        69.64959074041148
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Fredrik Langes gate 19",
+      "source": {
+        "gln": "7080001374174",
+        "chainId": "1100",
+        "name": "KIWI 167 Fredrik Langesgate",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-167-fredrik-langesgate",
+        "address": "Fredrik Langes gate 19",
+        "lastChanged": "2026-10-11T15:11:38.0000000+02:00",
+        "osm": {
+          "id": "node/4832456421",
+          "url": "https://www.openstreetmap.org/node/4832456421",
+          "name": "Kiwi Fredrik Langes gate",
+          "metres": 7.4
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001400804",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.89865997578878,
+        69.64690612150505
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Kvaløyvegen 156",
+      "source": {
+        "gln": "7080001400804",
+        "chainId": "1100",
+        "name": "KIWI 154 Fagereng",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-154-fagereng",
+        "address": "Kvaløyvegen 156",
+        "lastChanged": "2026-10-10T14:37:06.0000000+02:00",
+        "osm": {
+          "id": "node/4551013938",
+          "url": "https://www.openstreetmap.org/node/4551013938",
+          "name": "Kiwi Fagereng",
+          "metres": 11.8
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080003452399",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.9259196597197,
+        69.6756999895163
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Stormåsveien 1-3",
+      "source": {
+        "gln": "7080003452399",
+        "chainId": "1210",
+        "name": "EUROSPAR Langnes",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-langnes",
+        "address": "Stormåsveien 1-3",
+        "lastChanged": "2026-10-11T15:17:14.0000000+02:00",
+        "osm": {
+          "id": "node/3728001982",
+          "url": "https://www.openstreetmap.org/node/3728001982",
+          "name": "Eurospar Langnes",
+          "metres": 30.0
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080003999337",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.931905504698506,
+        69.63598778826085
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Strandvegen 108",
+      "source": {
+        "gln": "7080003999337",
+        "chainId": "1210",
+        "name": "EUROSPAR Strandveien",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-strandveien",
+        "address": "Strandvegen 108",
+        "lastChanged": "2026-10-10T15:10:17.0000000+02:00",
+        "osm": {
+          "id": "node/6449138730",
+          "url": "https://www.openstreetmap.org/node/6449138730",
+          "name": "Eurospar Strandveien",
+          "metres": 21.0
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080004050730",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.96036056321983,
+        69.65409160585702
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Storgata 132",
+      "source": {
+        "gln": "7080004050730",
+        "chainId": "1220",
+        "name": "Joker Storgatbakken",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-storgatbakken",
+        "address": "Storgata 132",
+        "lastChanged": "2026-10-10T15:06:54.0000000+02:00",
+        "osm": {
+          "id": "node/6763808130",
+          "url": "https://www.openstreetmap.org/node/6763808130",
+          "name": "Joker Storgatbakken",
+          "metres": 9.0
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080004137974",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        18.967837794947105,
+        69.66069641651015
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Stakkevollvegen 11C",
+      "source": {
+        "gln": "7080004137974",
+        "chainId": "1100",
+        "name": "KIWI 174 Stakkevollvegen 11",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-174-stakkevollvegen-11",
+        "address": "Stakkevollvegen 11C",
+        "lastChanged": "2026-10-10T15:40:43.0000000+02:00",
+        "osm": {
+          "id": "node/8637285061",
+          "url": "https://www.openstreetmap.org/node/8637285061",
+          "name": "Kiwi Stakkevollvegen 11",
+          "metres": 12.3
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "town": "trondheim",
+  "source": "NorgesGruppen public store locator, NGG IntStore",
+  "verifiedAt": "2026-11-22T19:49:14.113757+00:00",
+  "branding": "Source names are provenance only; player-facing name is Grocery Bot shop",
+  "assignment": "seeded-without-replacement; persist chosen sites with the match",
+  "selection": "Official NorgesGruppen store-locator sites (public/data/shop-sites on finalized-maps) inside the play area (town.json build.area); home node = an access node at the store coordinates (map.json shop_access_connections)",
+  "sites": [
+    {
+      "id": "ng-gln-7080001097530",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.44162655897477,
+        63.41061472311092
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001097530",
+        "chainId": "1100",
+        "name": "KIWI 104 Moholt",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-104-moholt",
+        "address": "Brøsetvegen 186A",
+        "lastChanged": "2026-10-13T09:28:19.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001150426",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.410989930591985,
+        63.43519957975299
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001150426",
+        "chainId": "1300",
+        "name": "MENY Solsiden",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1300",
+        "storeUrl": "https://meny.no/finn-butikk/meny-solsiden",
+        "address": "Beddingen 12",
+        "lastChanged": "2026-10-13T09:28:50.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001271947",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.443218052646976,
+        63.40958924716402
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001271947",
+        "chainId": "1300",
+        "name": "MENY Moholt",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1300",
+        "storeUrl": "https://meny.no/finn-butikk/meny-moholt",
+        "address": "Vegamot 8C",
+        "lastChanged": "2026-11-20T09:03:22.0000000+01:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001299989",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.39386266422289,
+        63.43337102583704
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001299989",
+        "chainId": "1100",
+        "name": "KIWI 131 Munkegata",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-131-munkegata",
+        "address": "Munkegata 37",
+        "lastChanged": "2026-10-11T15:24:28.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080003530578",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.418072600018863,
+        63.40979087614393
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080003530578",
+        "chainId": "1100",
+        "name": "KIWI 132 Nardobakken",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-132-nardobakken",
+        "address": "Nardobakken 2",
+        "lastChanged": "2026-10-11T15:30:34.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080003641540",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.417321966392752,
+        63.42581212481651
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080003641540",
+        "chainId": "1220",
+        "name": "Joker Festningen",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-festningen",
+        "address": "Tyholtveien 26",
+        "lastChanged": "2026-11-02T15:04:52.0000000+01:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080003645043",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.442564907502742,
+        63.42411527536932
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080003645043",
+        "chainId": "1100",
+        "name": "KIWI 137 Valentinlyst",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-137-valentinlyst",
+        "address": "Anders Estenstads veg 4",
+        "lastChanged": "2026-10-11T15:05:08.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080004006041",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.393652034159734,
+        63.42240085370942
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080004006041",
+        "chainId": "1220",
+        "name": "Joker Samfundet",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-samfundet",
+        "address": "Håkon Jarls gate 2",
+        "lastChanged": "2026-10-10T15:10:16.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080004117174",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.433637246789898,
+        63.44229022817025
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080004117174",
+        "chainId": "1100",
+        "name": "KIWI 142 Lilleby",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-142-lilleby",
+        "address": "Stjørdalsveien 2",
+        "lastChanged": "2026-10-10T15:27:45.0000000+02:00"
+      }
+    }
+  ],
+  "osmCrossCheck": {
+    "tool": "tools/map3d/import_shop_sites.py (finalized-maps) over the preview's game-map.json bounds",
+    "rawResponse": "shop-pois-osm.json (Overpass via maps.mail.ru; overpass-api.de, kumi.systems and private.coffee were busy)",
+    "osmTimestamp": "2026-11-26T10:39:58Z",
+    "notes": "Every pool site is an official store-locator listing. OSM-only NorgesGruppen-tagged shops in the play area (Nærbutikken) are not in the official listing and are left out.",
+    "matches": [
+      {
+        "siteId": "ng-gln-7080001097530",
+        "osmId": "node/220636585",
+        "distanceMetres": 26.3
+      },
+      {
+        "siteId": "ng-gln-7080001150426",
+        "osmId": "node/840542886",
+        "distanceMetres": 21.4
+      },
+      {
+        "siteId": "ng-gln-7080001271947",
+        "osmId": "node/168842710",
+        "distanceMetres": 38.7
+      },
+      {
+        "siteId": "ng-gln-7080001299989",
+        "osmId": "node/4572286867",
+        "distanceMetres": 42.1
+      },
+      {
+        "siteId": "ng-gln-7080003530578",
+        "osmId": "node/3004633896",
+        "distanceMetres": 8.8
+      },
+      {
+        "siteId": "ng-gln-7080003641540",
+        "osmId": "node/4951143066",
+        "distanceMetres": 1.5
+      },
+      {
+        "siteId": "ng-gln-7080003645043",
+        "osmId": "node/6055599410",
+        "distanceMetres": 20.6
+      },
+      {
+        "siteId": "ng-gln-7080004006041",
+        "osmId": "node/6952558036",
+        "distanceMetres": 2.4
+      },
+      {
+        "siteId": "ng-gln-7080004117174",
+        "osmId": "node/7643844514",
+        "distanceMetres": 7.0
+      }
+    ]
+  }
+}

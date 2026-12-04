@@ -1,0 +1,207 @@
+{
+  "town": "grimstad",
+  "source": "NorgesGruppen public store locator, NGG IntStore",
+  "verifiedAt": "2026-11-22T19:49:14.113757+00:00",
+  "crossCheck": {
+    "source": "OpenStreetMap / Overpass via tools/map3d/import_shop_sites.py",
+    "osmTimestamp": "2026-11-26T09:22:21Z",
+    "rawResponse": "grimstad-grocery-pois.json",
+    "matched": 7,
+    "osmSites": 7,
+    "unmatchedOsm": []
+  },
+  "branding": "Source names are provenance only; player-facing name is Grocery Bot shop",
+  "assignment": "seeded-without-replacement; persist chosen sites with the match",
+  "use": "tools/build-bot-map-v2.py (town.json build.shop_sites) turns every site inside build.area into a map shop on its own home node",
+  "sites": [
+    {
+      "id": "ng-gln-7080000996834",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        8.590590887423158,
+        58.3353179319951
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Bark Silas' vei 7",
+      "source": {
+        "gln": "7080000996834",
+        "chainId": "1300",
+        "name": "MENY Grimstad",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1300",
+        "storeUrl": "https://meny.no/finn-butikk/meny-grimstad",
+        "address": "Bark Silas’ vei 7",
+        "lastChanged": "2026-11-21T00:56:11.0000000+01:00",
+        "osm": {
+          "id": "node/198304498",
+          "url": "https://www.openstreetmap.org/node/198304498",
+          "name": "Meny Grimstad",
+          "metres": 14.7
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001180225",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        8.582406977539991,
+        58.34011222892207
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Grooseveien 2",
+      "source": {
+        "gln": "7080001180225",
+        "chainId": "1100",
+        "name": "KIWI 728 Grimstad",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-728-grimstad",
+        "address": "Grooseveien 2",
+        "lastChanged": "2026-10-11T15:10:55.0000000+02:00",
+        "osm": {
+          "id": "node/10075703638",
+          "url": "https://www.openstreetmap.org/node/10075703638",
+          "name": "Kiwi Grimstad",
+          "metres": 4.0
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001244682",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        8.569639668140974,
+        58.32255072748654
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Skjærgårdsveien 1",
+      "source": {
+        "gln": "7080001244682",
+        "chainId": "1220",
+        "name": "Joker Holvika",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-holvika",
+        "address": "Skjærgårdsveien 1",
+        "lastChanged": "2026-11-06T12:49:47.0000000+01:00",
+        "osm": {
+          "id": "node/4991279845",
+          "url": "https://www.openstreetmap.org/node/4991279845",
+          "name": "Joker Holvika",
+          "metres": 8.3
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001385484",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        8.591234121477079,
+        58.34316934376479
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Storgaten 38",
+      "source": {
+        "gln": "7080001385484",
+        "chainId": "1220",
+        "name": "Joker Grimstad",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-grimstad",
+        "address": "Storgaten 38",
+        "lastChanged": "2026-11-06T12:48:16.0000000+01:00",
+        "osm": {
+          "id": "node/981673041",
+          "url": "https://www.openstreetmap.org/node/981673041",
+          "name": "Joker Grimstad",
+          "metres": 13.3
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001386382",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        8.5967385133709,
+        58.347022606789636
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Arendalsveien 25",
+      "source": {
+        "gln": "7080001386382",
+        "chainId": "1100",
+        "name": "KIWI 744 Biesletta",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-744-biesletta",
+        "address": "Arendalsveien 25",
+        "lastChanged": "2026-10-10T14:33:39.0000000+02:00",
+        "osm": {
+          "id": "node/6055801386",
+          "url": "https://www.openstreetmap.org/node/6055801386",
+          "name": "Kiwi Biesletta",
+          "metres": 29.4
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080001433437",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        8.593041616654777,
+        58.33777764442928
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Odden 1",
+      "source": {
+        "gln": "7080001433437",
+        "chainId": "1210",
+        "name": "SPAR Odden",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/spar-odden",
+        "address": "Odden 1",
+        "lastChanged": "2026-10-21T13:13:17.0000000+02:00",
+        "osm": {
+          "id": "node/1735174685",
+          "url": "https://www.openstreetmap.org/node/1735174685",
+          "name": "Spar Odden",
+          "metres": 17.1
+        }
+      }
+    },
+    {
+      "id": "ng-gln-7080003537201",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        8.555118095915244,
+        58.34298423612603
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Bergemoveien 45",
+      "source": {
+        "gln": "7080003537201",
+        "chainId": "1100",
+        "name": "KIWI 743 Bergemoen",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-743-bergemoen",
+        "address": "Bergemoveien 45",
+        "lastChanged": "2026-10-11T15:30:53.0000000+02:00",
+        "osm": {
+          "id": "node/4991279850",
+          "url": "https://www.openstreetmap.org/node/4991279850",
+          "name": "Kiwi Bergemoen",
+          "metres": 4.8
+        }
+      }
+    }
+  ]
+}

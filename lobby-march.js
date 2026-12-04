@@ -19,7 +19,7 @@ export function shapeOf(shape) {
   const s = SHAPE_DESIGN[shape] || SHAPE_DESIGN.bean;
   return { name: SHAPE_DESIGN[shape] ? shape : 'bean', w: s.w, h: -s.top + DESIGN.handle, eyes: -s.eyes, body: -s.top };
 }
-export const ROAD = { half: 5.2, row: 1.5, space: 1.5, max: 6, phases: 2, jitter: [0.12, 0.16] };
+export const ROAD = { half: 6.4, row: 1.5, space: 1.5, max: 6, phases: 2, jitter: [0.12, 0.16] };
 // The lobby camera: level (no tilt, so lamp posts and the HQ stay upright), MARCH.height above the
 // road and MARCH.dist in front of your bot. Behind your bot for the HQ it is lower and closer.
 export const MARCH = { height: 2.75, dist: 6, lead: 0.3, feet: 0.95 };
@@ -77,12 +77,14 @@ export const lerpView = (a, b, t) => Object.fromEntries(Object.keys(a).map(k => 
 
 // The level camera that draws your bot `lead` of the region tall with its feet at `feet` of the
 // region: feet sit f*height/dist below the horizon and the bot is f*size/dist tall.
-function frame(region, { height, dist, lead, feet }, yaw) {
+// `focus` (a share of the region's width, the middle by default) is where your bot stands across.
+function frame(region, { height, dist, lead, feet }, yaw, focus = .5) {
   const H = region.height, size = BOT.h * BOT.me;
   const f = lead * H * dist / size;
-  return { yaw, dist, height, f, cx: region.left + region.width / 2, cy: region.top + H * (feet - lead * height / size) };
+  return { yaw, dist, height, f, cx: region.left + region.width * focus, cy: region.top + H * (feet - lead * height / size) };
 }
-export const marchView = region => frame(region, MARCH, 0);
+// The waiting room stands where the region says (`region.focus`: on desktop right of the lobby copy).
+export const marchView = region => frame(region, MARCH, 0, region.focus ?? .5);
 export const hqView = region => frame(region, HQ, Math.PI);
 
 // --- The march ----------------------------------------------------------------------------------
@@ -120,6 +122,43 @@ export function slot(k) {
 export const HILL = { slope: 0.09, rise: 3, length: 25 };
 export const ground = y => (y > 0 ? HILL.slope * y + HILL.rise * (1 - Math.exp(-y / HILL.length)) : 0);
 export const world = s => [s.x, s.y, ground(s.y)];
+
+// Moving within the march (a newcomer from the back to its place, a bot moving up or down the
+// order) a bot never walks through anybody: it steps back into the gap behind its row, walks along
+// the gap out to a lane along the edge of the road, along the lane, along the gap behind its new row
+// and steps forward into its place. Forwards (towards you) up the left lane, backwards down the right, so
+// two bots never meet head on. LANE is clear of every place in the march.
+export const LANE = 5.6;
+export function laneRoute([x0, y0], [x1, y1]) {
+  // Sideways only in the gap behind a row (half a row back), never along a row through its bots.
+  const gap = y => Math.max(0, Math.round(y / ROAD.row)) * ROAD.row + ROAD.row / 2; // midway to the next row
+  const pts = [[x0, y0], [x0, gap(y0)]];
+  if (Math.abs(y1 - y0) > 1) {
+    const side = y1 < y0 ? -1 : 1;
+    pts.push([side * LANE, gap(y0)], [side * LANE, gap(y1)]);
+  }
+  pts.push([x1, gap(y1)], [x1, y1]);
+  const legs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  const length = legs.reduce((a, b) => a + b, 0);
+  return {
+    length,
+    at(d) {
+      let left = clamp(d, 0, length);
+      for (let i = 0; i < legs.length; i++) {
+        if (left <= legs[i] || i === legs.length - 1) {
+          const t = legs[i] ? clamp(left / legs[i], 0, 1) : 1;
+          return [lerp(pts[i][0], pts[i + 1][0], t), lerp(pts[i][1], pts[i + 1][1], t)];
+        }
+        left -= legs[i];
+      }
+      return pts.at(-1);
+    },
+  };
+}
+// Walking pace along a lane, metres a second, and where a newcomer appears: at the back of the march,
+// in the lane it will walk up.
+export const WALKER = 7;
+export const spawnBack = (lastRow, side = -1) => [side * LANE, lastRow * ROAD.row + 2];
 
 // How many places the march has for n bots behind you: every row that any of them needs, in full.
 export function capacity(n) {
@@ -274,11 +313,23 @@ export function loopOffset(i, pos, n) {
 // you while the camera swings round behind you, you all walk up the road to your stand, closing in
 // at a steady pace, and hop into your seats as the camera rises behind the stand; then the screen
 // lights up.
-export const START = { beam: 1.1, swing: 1.6, walk: 2.2, seat: .8, settle: 1.1 };
+export const START = { beam: 1.1, swing: 1.6, walk: 2.2, seat: 1.25, settle: 1.3 };
+// Into the seats one after another: each hop HOP_TIME long, HOP_GAP after the one before.
+export const HOP_TIME = .55, HOP_GAP = .07;
 const WALK0 = 0.5 + START.swing * 0.8, WALK1 = WALK0 + START.walk;
-export const START_END = WALK1 + START.settle + 0.5;
+export const START_END = WALK1 + Math.max(START.settle, START.seat) + 0.5;
 // Your game's bots beam in once the camera is round behind you, as the walk begins.
 export const teamArrives = i => 1.4 + i * 0.1;
+// Bot i's hop into its seat, `since` seconds after the walk ended: how far along (0-1, eased), how
+// high it is above the straight line (a share of the arc) and its squash (crouch before, landing after).
+export function hopAt(since, i) {
+  const t = (since - i * HOP_GAP) / HOP_TIME;
+  if (t < -.25) return { e: 0, up: 0, squash: 1 };
+  if (t < 0) return { e: 0, up: 0, squash: 1 - .14 * Math.sin((t + .25) / .25 * Math.PI / 2) };
+  if (t >= 1.25) return { e: 1, up: 0, squash: 1 };
+  if (t >= 1) return { e: 1, up: 0, squash: 1 - .12 * Math.sin((t - 1) / .25 * Math.PI) };
+  return { e: smooth(t), up: 4 * t * (1 - t), squash: 1.06 };
+}
 export function startAt(t) {
   const swing = clamp((t - 0.5) / START.swing, 0, 1);
   const w = clamp((t - WALK0) / START.walk, 0, 1);
@@ -290,7 +341,9 @@ export function startAt(t) {
     dist: lerp(STAND.far, STAND.final, covered),
     walking: w > 0 && w < 1,
     pace: (STAND.far - STAND.final) / START.walk / 0.94,
-    seat: smooth(clamp((t - (WALK1 - .1)) / START.seat, 0, 1)),
+    seat: clamp((t - WALK1) / START.seat, 0, 1),
+    // Seconds since the walk ended: bot i hops at i * HOP_GAP (hopAt).
+    since: t - WALK1,
     settle,
     screens: clamp((t - (WALK1 + .6)) / .5, 0, 1),
     done: t >= START_END,

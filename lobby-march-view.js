@@ -1,5 +1,5 @@
 import { COLORS } from './looks.js';
-import { BOT, DESIGN, HQ, LEAVE, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=15';
+import { BOT, DESIGN, HQ, LEAVE, WALKER, frontPlaces, hopAt, laneRoute, spawnBack, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=16';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -287,12 +287,17 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
 
   // The roster: { key, look, me, place (0 = your spot in front, then lobby-march.js places), rank,
-  // rating, label }. Newcomers come by portal (your bot too, the first time); leavers beam up.
+  // rating, label }. Everyone arrives by portal and leavers beam up. When the lobby opens (or a big
+  // crowd checks in at once) everyone drops straight into their places, nearest first. After that a
+  // newcomer drops in at the back of the march and walks up the lane to its place, a bot whose place
+  // changes walks there by the lanes too (laneRoute), so nobody ever lands on or walks through
+  // anybody; a bot moving down the order out of the front rows waits for the one taking its place.
   function update(entries) {
     const now = clock();
     const keep = new Set(entries.map(e => e.key));
+    const settled = [...bots.values()].some(bot => !bot.leaveT && bot.stand === undefined && keep.has(bot.key));
     let gone = 0;
-    const arrivals = [];
+    const arrivals = [], movers = [];
     for (const bot of bots.values()) if (!keep.has(bot.key) && !bot.leaveT) bot.leaveT = now + Math.min(.6, gone++ * .04);
     for (const entry of entries) {
       let bot = bots.get(entry.key);
@@ -301,18 +306,36 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
         bot = { key: entry.key, phase: Math.random() * 2, blinkAt: now + 1 + Math.random() * 4, blinkT: -1, hopT: -1, state: 'open', stateUntil: 0, tilt: (Math.random() - .5) * 6, spawnT: null, leaveT: 0 };
         if (!reduced && mode === 'march') arrivals.push(bot);
         bots.set(entry.key, bot);
-      } else if (bot.place !== entry.place && !reduced) bot.from = { place: bot.place, t: now };
+      } else if (bot.place !== entry.place && !reduced && bot.place !== undefined) movers.push([bot, botWorld(bot, now)]);
+      if (bot.place !== entry.place) bot.camVersion = -1; // its place on screen moves with it
       bot.place = entry.place;
       bot.entry = entry;
       bot.shape = SHAPE;
       bot.me = Boolean(entry.me);
       bot.rank = entry.rank || 0;
     }
-    // Everyone arrives by portal, nearest first: your bot, the best-rated right behind you, and the
-    // back of the march last.
     arrivals.sort((a, b) => a.place - b.place);
-    const span = Math.min(3, .15 + arrivals.length * .06);
-    arrivals.forEach((bot, i) => { bot.spawnT = now + .25 + (arrivals.length > 1 ? span * i / (arrivals.length - 1) : 0); });
+    let front = now;
+    if (!settled || arrivals.length > 12) {
+      // Into their places, nearest first: your bot, the best-rated right behind you, the back last.
+      const span = Math.min(3, .15 + arrivals.length * .06);
+      arrivals.forEach((bot, i) => { bot.spawnT = now + .25 + (arrivals.length > 1 ? span * i / (arrivals.length - 1) : 0); });
+    } else {
+      // At the back, one behind the other in the left lane, then up the lane to their places.
+      const last = Math.max(0, ...entries.map(e => (e.place ? slot(e.place).row : 0)));
+      arrivals.forEach((bot, i) => {
+        const at = spawnBack(last + i * 1.1);
+        bot.spawnT = now + .25 + i * .3;
+        bot.route = { path: laneRoute(at, bot.me ? [0, 0] : [slot(bot.place).x, slot(bot.place).y]), t0: bot.spawnT + SPAWN * .75 };
+        if (bot.place <= frontPlaces()) front = Math.max(front, bot.route.t0 + bot.route.path.length / WALKER);
+      });
+    }
+    // Bots changing place walk there by the lanes; out of the front rows they wait for their successor.
+    for (const [bot, at] of movers) {
+      const to = bot.place === 0 ? [0, 0] : [slot(bot.place).x, slot(bot.place).y];
+      const wait = (bot.place > frontPlaces() || at[1] < to[1]) ? Math.max(now, front - 2.5) : now;
+      bot.route = { path: laneRoute([at[0], at[1]], to), t0: wait };
+    }
     const me = [...bots.values()].find(bot => bot.me && !bot.leaveT);
     if (me && mode === 'march') warm(me);
     request();
@@ -426,12 +449,13 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
 
   const placeOf = place => (place === 0 ? [0, 0, 0] : world(slot(place)));
   function botWorld(bot, now) {
-    const p = placeOf(bot.place);
-    if (!bot.from) return p;
-    const u = (now - bot.from.t) / .7;
-    if (u >= 1) { bot.from = null; return p; }
-    const a = placeOf(bot.from.place), e = smooth(u);
-    return [lerp(a[0], p[0], e), lerp(a[1], p[1], e), lerp(a[2], p[2], e) + 4 * u * (1 - u) * .8];
+    const r = bot.route;
+    if (!r) return placeOf(bot.place);
+    const d = (now - r.t0) * WALKER;
+    // Arrived: its place on screen has to be worked out afresh (the cached one is where it came from).
+    if (d >= r.path.length) { bot.route = null; bot.camVersion = -1; return placeOf(bot.place); }
+    const [x, y] = r.path.at(Math.max(0, d));
+    return [x, y, ground(y)];
   }
 
   // Is this bot walking right now? Everyone marches in the waiting room; at the start of the round
@@ -440,7 +464,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     if (mode === 'march') return true;
     if (mode === 'stands') return false;
     if (!bot.me && bot.stand === undefined) return true;
-    return startAt(now - startT).seat <= 0;
+    return startAt(now - startT).walking;
   }
   // Where a bot of a stand is: in its seat; at the start of the round, walking beside you (TEAM) and
   // then hopping up into its seat. Your bot walks at the origin and hops into seat 0 of your stand.
@@ -451,9 +475,11 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     if (mode !== 'start') return seat;
     const s = startAt(now - startT);
     const from = bot.me ? [0, 0, 0] : [TEAM[(i - 1) % TEAM.length][0], TEAM[(i - 1) % TEAM.length][1], 0];
-    if (s.seat <= 0) return from;
-    const e = s.seat;
-    return [lerp(from[0], seat[0], e), lerp(from[1], seat[1], e), lerp(from[2], seat[2], e) + Math.sin(e * Math.PI) * .9];
+    // One after another, a clean hop: up over the bench in an arc and down into the seat.
+    const h = hopAt(s.since, i);
+    if (h.e <= 0) return from;
+    const arc = .5 + Math.max(0, seat[2] - from[2]) * .6;
+    return [lerp(from[0], seat[0], h.e), lerp(from[1], seat[1], h.e), lerp(from[2], seat[2], h.e) + h.up * arc];
   }
 
   // Bot pose this frame, in CSS px: base position, scale per sprite px, squash, tilt, bounce, its
@@ -481,7 +507,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     const size = bot.me ? BOT.me : 1;
     let q;
-    if (lift || bot.from || (seated && mode === 'start')) q = cam.project([p[0], p[1], p[2] + lift]);
+    if (lift || bot.route || (seated && mode === 'start')) q = cam.project([p[0], p[1], p[2] + lift]);
     else {
       if (bot.camVersion !== camVersion) { bot.q = cam.project(p); bot.camVersion = camVersion; }
       q = bot.q;
@@ -491,6 +517,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     // Far bots fade into the evening haze rather than crowd the horizon.
     alpha *= 1 - clamp((q.depth - 40) / 150, 0, .82);
     let tilt = bot.tilt, sy = squash, bounce = 0;
+    if (seated && mode === 'start' && !reduced) sy *= hopAt(startAt(now - startT).since, bot.me ? 0 : bot.seat).squash;
     if (!reduced) {
       if (walking(bot, now) && lift === 0) {
         // On the way to the stand your game's bots stride out to keep up with the steady pace.
@@ -526,7 +553,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
 
   function hop(bot, now, power = 1) {
-    if (reduced || bot.hopT >= 0 || bot.spawnT !== null || bot.leaveT || bot.from) return;
+    if (reduced || bot.hopT >= 0 || bot.spawnT !== null || bot.leaveT || bot.route) return;
     bot.hopT = now;
     bot.hopPower = power;
   }
@@ -574,11 +601,12 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   // --- The world: sky, hills, the road and the HQ ---------------------------------------------------
   // While the camera holds still (the waiting room) the sky, the hills, the road and the haze are
   // drawn once and kept; every frame only adds what moves: the road markings, the lamps, the HQ.
-  let still = null, stillKey = '', glowSprite = null;
+  let still = null, stillKey = '', glowSprite = null, stillDist = null;
   const roadFrom = () => Math.max(cam.loc[1] - 140, -STAND.far - 40);
   function drawWorld(now, dist) {
     const w = size.width, h = size.height;
     const key = mode === 'march' || (mode === 'stands' && standAt === standGoal) ? `${bg.width}x${bg.height}|${mode}|${camKey}` : '';
+    stillDist = dist;
     if (!key || key !== stillKey) {
       const real = g;
       if (key) {
@@ -650,13 +678,59 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     // Haze towards the horizon.
     g.fillStyle = vertical(g, horizon - h * .2, horizon + h * .08, [[0, 'rgba(190, 120, 90, 0)'], [.7, 'rgba(200, 130, 95, .16)'], [1, 'rgba(200, 130, 95, 0)']]);
     g.fillRect(0, horizon - h * .2, w, h * .28);
+    if (stillDist !== null) drawSkyline(stillDist);
+  }
+  // Behind the stands, a city at night: blocks of dark towers with lit windows, fixed to the ground,
+  // so it slides past as the camera goes from stand to stand.
+  function drawSkyline(dist) {
+    const camX = cam.loc[0], cell = 11;
+    for (let c = Math.floor((camX - 170) / cell); c <= Math.ceil((camX + 170) / cell); c++) {
+      const i = c + 1000, wide = 6 + noise(i, 71) * 4, tall = 9 + noise(i, 72) ** 2 * 38, y = -dist - 62 - noise(i, 73) * 34, x = c * cell;
+      const q = [P([x - wide / 2, y, 0]), P([x + wide / 2, y, 0]), P([x + wide / 2, y, tall]), P([x - wide / 2, y, tall])];
+      if (!inFront(...q)) continue;
+      g.fillStyle = vertical(g, q[2].y, q[0].y, [[0, '#141b22'], [1, '#0a0e12']]);
+      polygon(g, q);
+      g.fill();
+      const cw2 = Math.abs(q[1].x - q[0].x) / wide;
+      if (cw2 * 1.1 < 1.2) continue;
+      for (let fz = 2; fz < tall - 1.5; fz += 3) for (let fx = -wide / 2 + 1.2; fx < wide / 2 - 1; fx += 2.4) {
+        const lit = noise(i * 97 + Math.round(fz * 7 + fx * 3), 74);
+        if (lit < .55) continue;
+        const a = P([x + fx, y + .05, fz]);
+        g.fillStyle = lit > .9 ? 'rgba(159, 224, 255, .55)' : `rgba(255, 207, 122, ${(.35 + .5 * (lit - .55)).toFixed(2)})`;
+        g.fillRect(a.x, a.y - cw2 * 1.4, cw2 * 1.1, cw2 * 1.4);
+      }
+    }
+  }
+  // Northern lights over the city, slowly moving: three ribbons of green and teal light.
+  function drawAurora(now) {
+    const t = reduced ? 0 : now;
+    light(g, () => {
+      for (let k = 0; k < 3; k++) {
+        const top = [], bottom = [];
+        for (let i = 0; i <= 48; i++) {
+          const x = -900 + i * 37.5, base = 150 + 45 * k + 32 * Math.sin(i * .23 + t * .35 + k * 2.1), tall = 95 + 35 * Math.sin(i * .17 - t * .27 + k);
+          const a = P([x, -950, base]), b = P([x, -950, base + tall]);
+          if (a.depth < 1) continue;
+          bottom.push(a);
+          top.push(b);
+        }
+        if (bottom.length < 2) continue;
+        const y0 = Math.min(...top.map(p => p.y)), y1 = Math.max(...bottom.map(p => p.y));
+        const glow = g.createLinearGradient(0, y0, 0, y1);
+        glow.addColorStop(0, 'rgba(60, 220, 200, 0)'); glow.addColorStop(.55, `rgba(70, 235, 175, ${(.1 + .04 * k).toFixed(2)})`); glow.addColorStop(1, 'rgba(90, 255, 170, 0)');
+        g.fillStyle = glow;
+        polygon(g, [...top, ...bottom.reverse()]);
+        g.fill();
+      }
+    });
   }
   function drawMoving(dist) {
     const back = roadFrom();
     const dash = 4, shift = ((travel % dash) + dash) % dash;
     for (let y = Math.floor(back / dash) * dash + shift; y < 260; y += dash) strip(g, -.08, .08, y, y + 1.8, 'rgba(244, 236, 226, .55)', .02);
-    // The stands at the end of the road, from the start of the round.
-    if (dist !== null) drawStands(dist);
+    // The stands at the end of the road, from the start of the round, under the northern lights.
+    if (dist !== null) { drawAurora(clock()); drawStands(dist); }
     // Street lamps both sides, moving past with the march.
     const gap = 16, lamps = [], lshift = ((travel % gap) + gap) % gap;
     for (let y = Math.floor(back / gap) * gap + lshift; y < 220; y += gap) {
@@ -730,6 +804,35 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
         polygon(g, face);
         g.fill();
       }
+      // Speaker towers either side, a lighting truss over the top with its spots, an LED strip.
+      for (const side of [-1, 1]) {
+        const sx = side * (sc.w / 2 + 1.3);
+        quadW([at(sx - .7, sy, 0), at(sx + .7, sy, 0), at(sx + .7, sy, sc.z + sc.h * .82), at(sx - .7, sy, sc.z + sc.h * .82)], '#0d0c0b');
+        for (let z = .8; z < sc.z + sc.h * .8; z += 1.1) quadW([at(sx - .5, sy + .01, z), at(sx + .5, sy + .01, z), at(sx + .5, sy + .01, z + .7), at(sx - .5, sy + .01, z + .7)], '#1b1917');
+      }
+      const tz = sc.z + sc.h + .55;
+      quadW([at(-sc.w / 2 - 2, sy, tz), at(sc.w / 2 + 2, sy, tz), at(sc.w / 2 + 2, sy, tz + .45), at(-sc.w / 2 - 2, sy, tz + .45)], '#1c1a19');
+      g.strokeStyle = 'rgba(255, 255, 255, .16)';
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let x = -sc.w / 2 - 2, k = 0; x < sc.w / 2 + 2; x += .45, k++) { const a = at(x, sy - .01, tz + (k % 2 ? .45 : 0)); if (a.depth > .4) (k ? g.lineTo : g.moveTo).call(g, a.x, a.y); }
+      g.stroke();
+      light(g, () => {
+        for (let k = 0; k < 5; k++) {
+          const lx = -sc.w / 2 + sc.w * (k + .5) / 5, lamp = at(lx, sy, tz - .05), r = px(.9, [x0 + lx, sy, tz]);
+          if (lamp.depth < .4) continue;
+          g.drawImage(glow(), lamp.x - r, lamp.y - r, 2 * r, 2 * r);
+          const cone = [at(lx - .15, sy, tz - .1), at(lx + .15, sy, tz - .1), at(lx * .35 + 1.4, y0 + 1.6, 0), at(lx * .35 - 1.4, y0 + 1.6, 0)];
+          if (!inFront(...cone)) continue;
+          const beam = g.createLinearGradient(0, cone[0].y, 0, cone[2].y);
+          beam.addColorStop(0, 'rgba(255, 236, 205, .1)'); beam.addColorStop(1, 'rgba(255, 236, 205, 0)');
+          g.fillStyle = beam;
+          polygon(g, cone);
+          g.fill();
+        }
+        const led = [at(-sc.w / 2 - .3, sy - .06, sc.z - .32), at(sc.w / 2 + .3, sy - .06, sc.z - .32), at(sc.w / 2 + .3, sy - .06, sc.z - .2), at(-sc.w / 2 - .3, sy - .06, sc.z - .2)];
+        if (inFront(...led)) { g.fillStyle = 'rgba(255, 60, 85, .75)'; polygon(g, led); g.fill(); }
+      });
       // Benches, the row nearest the screen first: each a step with a red seat along its top.
       STAND.rows.forEach(([ry, rz]) => {
         const half = STAND.width / 2, yb = y0 + ry + .6, yf = y0 + ry - .6, top = Math.max(.12, rz);
@@ -852,7 +955,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     if (paused) stamp = pausedAt;
     const now = (stamp - t0) / 1000;
     const sliding = mode === 'stands' && standAt !== standGoal;
-    const busy = mode === 'start' || sliding || [...bots.values()].some(bot => bot.spawnT !== null || bot.leaveT || bot.from);
+    const busy = mode === 'start' || sliding || [...bots.values()].some(bot => bot.spawnT !== null || bot.leaveT || bot.route);
     if (!reduced && !paused && !busy && stamp - lastDraw < interval - 2) { request(); return; }
     const dt = lastDraw ? Math.min(.1, (stamp - lastDraw) / 1000) : 0;
     lastDraw = stamp;

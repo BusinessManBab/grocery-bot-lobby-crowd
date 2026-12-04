@@ -1,0 +1,189 @@
+{
+  "town": "bodo",
+  "source": "NorgesGruppen public store locator, NGG IntStore",
+  "verifiedAt": "2026-11-22T19:49:14.113757+00:00",
+  "branding": "Source names are provenance only; player-facing name is Grocery Bot shop",
+  "assignment": "seeded-without-replacement; persist chosen sites with the match",
+  "sites": [
+    {
+      "id": "ng-gln-7080000627660",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.41782647956451,
+        67.27677189310104
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080000627660",
+        "chainId": "1210",
+        "name": "EUROSPAR Bodø",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-bodo",
+        "address": "Plassmyrveien 50",
+        "lastChanged": "2026-10-13T09:28:54.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080000877836",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.368579670418642,
+        67.27709001323511
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080000877836",
+        "chainId": "1220",
+        "name": "Joker Vestbyen",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-vestbyen",
+        "address": "Hernesveien 12",
+        "lastChanged": "2026-10-13T09:28:46.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001071073",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.404690725571307,
+        67.29849603965856
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001071073",
+        "chainId": "1220",
+        "name": "Joker Rønvik",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-ronvik",
+        "address": "Smed Qvales vei 9",
+        "lastChanged": "2026-10-11T11:45:05.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001114046",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.42050563928937,
+        67.28832483955603
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001114046",
+        "chainId": "1220",
+        "name": "Joker Reinslettveien",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1220",
+        "storeUrl": "https://joker.no/finn-butikk/joker-reinslettveien",
+        "address": "Reinslettveien 66",
+        "lastChanged": "2026-10-11T13:26:08.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001118617",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.418727588081248,
+        67.2797990957933
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001118617",
+        "chainId": "1100",
+        "name": "KIWI 107 Stormyra",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-107-stormyra",
+        "address": "Stormyrveien 2",
+        "lastChanged": "2026-10-13T09:28:33.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001271244",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.407849158909851,
+        67.29546573721866
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001271244",
+        "chainId": "1100",
+        "name": "KIWI 128 Rønvika",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-128-ronvika",
+        "address": "Nordstrandveien 41",
+        "lastChanged": "2026-10-11T15:13:49.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001362539",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.379452992189321,
+        67.28401993004815
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001362539",
+        "chainId": "1210",
+        "name": "EUROSPAR Koch Bodø",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-koch-bodo",
+        "address": "Storgata 5",
+        "lastChanged": "2026-10-11T15:07:18.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001418373",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.385967742987075,
+        67.28362962438565
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001418373",
+        "chainId": "1100",
+        "name": "KIWI 141 Meierikvartalet",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-141-meierikvartalet",
+        "address": "Kongens gate 33A",
+        "lastChanged": "2026-11-04T08:42:52.0000000+01:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080003483553",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        14.41037170906705,
+        67.2761436825568
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080003483553",
+        "chainId": "1100",
+        "name": "KIWI 130 Flymuseet",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-130-flymuseet",
+        "address": "Påls vei 12",
+        "lastChanged": "2026-10-11T15:20:12.0000000+02:00"
+      }
+    }
+  ]
+}

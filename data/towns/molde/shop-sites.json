@@ -1,0 +1,109 @@
+{
+  "town": "molde",
+  "source": "NorgesGruppen public store locator, NGG IntStore",
+  "verifiedAt": "2026-11-22T19:49:14.113757+00:00",
+  "branding": "Source names are provenance only; player-facing name is Grocery Bot shop",
+  "assignment": "seeded-without-replacement; persist chosen sites with the match",
+  "sites": [
+    {
+      "id": "ng-gln-7080001086220",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        7.169478224987703,
+        62.74361300981284
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001086220",
+        "chainId": "1100",
+        "name": "KIWI 891 Langmyrveien",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-891-langmyrveien",
+        "address": "Langmyrvegen 19B",
+        "lastChanged": "2026-10-13T09:28:52.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001099695",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        7.21434271955917,
+        62.744781867867864
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001099695",
+        "chainId": "1100",
+        "name": "KIWI 892 Bergmo",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-892-bergmo",
+        "address": "Nøisomhedvegen 19",
+        "lastChanged": "2026-10-11T12:28:37.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001190415",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        7.181296498173999,
+        62.73680724537277
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001190415",
+        "chainId": "1100",
+        "name": "KIWI 940 Grandfjæra",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-940-grandfjara",
+        "address": "Grandfjæra 24B",
+        "lastChanged": "2026-10-11T12:34:21.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001278137",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        7.172828589383955,
+        62.739718924567626
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001278137",
+        "chainId": "1210",
+        "name": "EUROSPAR Molde",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1210",
+        "storeUrl": "https://spar.no/finn-butikk/eurospar-molde",
+        "address": "Frænavegen 16",
+        "lastChanged": "2026-10-11T15:11:12.0000000+02:00"
+      }
+    },
+    {
+      "id": "ng-gln-7080001364038",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        7.23577517052297,
+        62.75261056522477
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "source": {
+        "gln": "7080001364038",
+        "chainId": "1100",
+        "name": "KIWI 945 Nordbyen",
+        "url": "https://api.ngdata.no/sylinder/stores/v1/basic-info?chainId=1100",
+        "storeUrl": "https://kiwi.no/finn-butikk/kiwi-945-nordbyen",
+        "address": "Råkhaugvegen 4",
+        "lastChanged": "2026-10-11T15:38:10.0000000+02:00"
+      }
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours } from './lobby-march.js?v=15';
-import { createMarchView } from './lobby-march-view.js?v=15';
-import { createStandsUI } from './lobby-stands.js?v=15';
+import { assignPlaces, honours } from './lobby-march.js?v=16';
+import { createMarchView } from './lobby-march-view.js?v=16';
+import { createStandsUI } from './lobby-stands.js?v=16';
+import { matchStart } from './lobby-minimap.js?v=16';
 
 const ASSETS = 'static/hero/';
 // The launch page's picture of a town, by its name (Bodø -> bodo); null for towns without one.
@@ -12,6 +13,8 @@ const townArt = name => {
   const slug = name.toLowerCase().replace(/ø/g, 'o').replace(/å/g, 'a').replace(/æ/g, 'ae').normalize('NFD').replace(/[^a-z]/g, '');
   return ART.has(slug) ? `${ASSETS.replace('hero/', 'launch/')}${slug}.svg` : null;
 };
+// The towns' game data (game-map.json and friends), for the match-start pictures on the big screens.
+const TOWNS = ASSETS.replace('static/hero/', 'data/towns/');
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
 
 // The lobby stage (lobby-march.js). While check-in is open your bot stands in front on a road and
@@ -28,7 +31,7 @@ export function createLobbyStage(section) {
   const lazy = new Set();
   const B = META.bot;
   const view = scene ? createMarchView(scene, { meta: META, sprite, reduced }) : null;
-  const stands = scene ? createStandsUI(scene, { reduced, art: townArt, go: (by, home) => view.go(by, home) }) : null;
+  const stands = scene ? createStandsUI(scene, { reduced, art: townArt, start: town => matchStart(TOWNS, town), go: (by, home) => view.go(by, home) }) : null;
   if (stands) {
     view.onScreens(list => stands.place(list));
     view.onStand(index => stands.current(index));
@@ -53,11 +56,12 @@ export function createLobbyStage(section) {
   // match-lobby.js puts each bot's rating on its roster item (empty while it has none).
   const rating = li => (li.dataset.rating === '' || li.dataset.rating == null ? null : Number(li.dataset.rating));
 
-  // Where your bot, the march and the screens go (CSS px in the scene): the whole scene. On desktop
-  // the lobby copy floats over its left side, with the picture running on behind it.
+  // Where your bot, the march and the stands go (CSS px in the scene): the whole scene. On desktop the
+  // lobby copy floats over its left side, so the march stands to the right of it (`focus`, a share
+  // of the width); on phones the copy sits below the picture and the march is in the middle.
   function region(box, phone) {
     const pad = phone ? 10 : 24;
-    return { left: pad, top: pad, width: Math.max(160, box.width - 2 * pad), height: Math.max(120, box.height - 2 * pad) };
+    return { left: pad, top: pad, width: Math.max(160, box.width - 2 * pad), height: Math.max(120, box.height - 2 * pad), focus: phone ? .5 : .64 };
   }
 
   function layout() {

@@ -1,0 +1,333 @@
+{
+  "town": "oslo",
+  "source": "OpenStreetMap / Overpass (oslo.json, osmTimestamp 2026-11-22T15:23:21Z) with the site ids, coordinates and districts of the neutral random-assignment map oslo-map.json (oslo-ng-random-v1); each site verified against the NorgesGruppen public store locator (oslo-official.json, 2026-11-22T19:49:14.113757+00:00)",
+  "branding": "Source names are provenance only; player-facing name is Grocery Bot shop",
+  "assignment": "seeded-without-replacement; persist chosen sites with the match",
+  "use": "tools/build-bot-map-v2.py (town.json build.shop_sites) turns every site inside build.area into a map shop on its own home node; Skøyen and Løren lie outside Oslo's play area",
+  "sites": [
+    {
+      "id": "ng-node-11280002552",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.7595351,
+        59.905432
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Rostockgata 130",
+      "district": "Bjørvika",
+      "source": {
+        "osmId": "node/11280002552",
+        "url": "https://www.openstreetmap.org/node/11280002552",
+        "name": "Meny Bjørvika",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080004320185",
+          "chainId": "1300",
+          "name": "MENY Bjørvika",
+          "address": "Rostockgata 130",
+          "storeUrl": "https://meny.no/finn-butikk/meny-bjorvika",
+          "metres": 4.4
+        }
+      }
+    },
+    {
+      "id": "ng-node-1215968946",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.761908,
+        59.912465
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Smalgangen 49",
+      "district": "Grønland",
+      "source": {
+        "osmId": "node/1215968946",
+        "url": "https://www.openstreetmap.org/node/1215968946",
+        "name": "Meny Grønland",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080000036066",
+          "chainId": "1300",
+          "name": "MENY Grønland",
+          "address": "Smalgangen 49",
+          "storeUrl": "https://meny.no/finn-butikk/meny-gronland",
+          "metres": 4.8
+        }
+      }
+    },
+    {
+      "id": "ng-node-2104090957",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.762181,
+        59.94321
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Moldegata 1",
+      "district": "Bjølsen",
+      "source": {
+        "osmId": "node/2104090957",
+        "url": "https://www.openstreetmap.org/node/2104090957",
+        "name": "Meny Bjølsen",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080001271923",
+          "chainId": "1300",
+          "name": "MENY Bjølsen",
+          "address": "Moldegata 1",
+          "storeUrl": "https://meny.no/finn-butikk/meny-bjolsen",
+          "metres": 92.3
+        }
+      }
+    },
+    {
+      "id": "ng-node-3189718949",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.7531112,
+        59.9127757
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Stenersgata 1A",
+      "district": "Oslo City",
+      "source": {
+        "osmId": "node/3189718949",
+        "url": "https://www.openstreetmap.org/node/3189718949",
+        "name": "Meny Oslo City",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080000068661",
+          "chainId": "1300",
+          "name": "MENY Oslo City",
+          "address": "Stenersgata 1A",
+          "storeUrl": "https://meny.no/finn-butikk/meny-oslo-city",
+          "metres": 89.5
+        }
+      }
+    },
+    {
+      "id": "ng-node-3210876161",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.793707,
+        59.930717
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Lørenveien 44",
+      "district": "Løren",
+      "source": {
+        "osmId": "node/3210876161",
+        "url": "https://www.openstreetmap.org/node/3210876161",
+        "name": "Meny Løren",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080001161163",
+          "chainId": "1300",
+          "name": "MENY Løren",
+          "address": "Lørenveien 44",
+          "storeUrl": "https://meny.no/finn-butikk/meny-loren",
+          "metres": 13.0
+        }
+      }
+    },
+    {
+      "id": "ng-node-428063062",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.6836058,
+        59.9206935
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Karenslyst Allé 9",
+      "district": "Skøyen",
+      "source": {
+        "osmId": "node/428063062",
+        "url": "https://www.openstreetmap.org/node/428063062",
+        "name": "Meny Skøyen",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080001296346",
+          "chainId": "1300",
+          "name": "MENY Skøyen",
+          "address": "Karenslyst Allé 9",
+          "storeUrl": "https://meny.no/finn-butikk/meny-skoyen",
+          "metres": 19.1
+        }
+      }
+    },
+    {
+      "id": "ng-node-505401276",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.7148933,
+        59.9161006
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Frognerveien 8",
+      "district": "Frogner",
+      "source": {
+        "osmId": "node/505401276",
+        "url": "https://www.openstreetmap.org/node/505401276",
+        "name": "Meny Frogner",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080004320406",
+          "chainId": "1300",
+          "name": "MENY Frogner",
+          "address": "Frognerveien 8",
+          "storeUrl": "https://meny.no/finn-butikk/meny-frogner",
+          "metres": 20.2
+        }
+      }
+    },
+    {
+      "id": "ng-node-615209026",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.760586,
+        59.928641
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Sannergata 6C",
+      "district": "Ringnes park",
+      "source": {
+        "osmId": "node/615209026",
+        "url": "https://www.openstreetmap.org/node/615209026",
+        "name": "Meny Ringnes park",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080001161262",
+          "chainId": "1300",
+          "name": "MENY Ringnes Park",
+          "address": "Sannergata 6C",
+          "storeUrl": "https://meny.no/finn-butikk/meny-ringnes-park",
+          "metres": 7.0
+        }
+      }
+    },
+    {
+      "id": "ng-node-7140763761",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.7716,
+        59.945205
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Sandakerveien 98-100",
+      "district": "Lillo Gård",
+      "source": {
+        "osmId": "node/7140763761",
+        "url": "https://www.openstreetmap.org/node/7140763761",
+        "name": "Meny Lillo Gård",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080001441234",
+          "chainId": "1300",
+          "name": "MENY Lillo Gård",
+          "address": "Sandakerveien 98-100",
+          "storeUrl": "https://meny.no/finn-butikk/meny-lillo-gard",
+          "metres": 80.1
+        }
+      }
+    },
+    {
+      "id": "ng-node-9168854302",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.726757,
+        59.9126235
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Ruseløkkveien 26",
+      "district": "Vika",
+      "source": {
+        "osmId": "node/9168854302",
+        "url": "https://www.openstreetmap.org/node/9168854302",
+        "name": "Meny Vika",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080001490256",
+          "chainId": "1300",
+          "name": "MENY Vika",
+          "address": "Ruseløkkveien 26",
+          "storeUrl": "https://meny.no/finn-butikk/meny-vika",
+          "metres": 11.9
+        }
+      }
+    },
+    {
+      "id": "ng-node-973863819",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.7098097,
+        59.9305842
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Sørkedalsveien 10",
+      "district": "Colosseum",
+      "source": {
+        "osmId": "node/973863819",
+        "url": "https://www.openstreetmap.org/node/973863819",
+        "name": "Meny Colosseum",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080000033195",
+          "chainId": "1300",
+          "name": "MENY Colosseum",
+          "address": "Sørkedalsveien 10",
+          "storeUrl": "https://meny.no/finn-butikk/meny-colosseum",
+          "metres": 18.1
+        }
+      }
+    },
+    {
+      "id": "ng-way-1475021921",
+      "name": "Grocery Bot shop",
+      "coordinates": [
+        10.719897,
+        59.9264213
+      ],
+      "verifiedGroup": "norgesgruppen",
+      "spawnEligible": true,
+      "unoccupiedAppearance": "original-building",
+      "address": "Bogstadveien 36A",
+      "district": "Bogstadveien",
+      "source": {
+        "osmId": "way/1475021921",
+        "url": "https://www.openstreetmap.org/way/1475021921",
+        "name": "Meny Bogstadveien",
+        "brand": "Meny",
+        "official": {
+          "gln": "7080000025534",
+          "chainId": "1300",
+          "name": "MENY Bogstadveien",
+          "address": "Bogstadveien 36A",
+          "storeUrl": "https://meny.no/finn-butikk/meny-bogstadveien",
+          "metres": 40.2
+        }
+      }
+    }
+  ]
+}
