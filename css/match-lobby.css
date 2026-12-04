@@ -142,7 +142,7 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-page .lobby-stage { height: 100%; min-height: 0; padding-inline: var(--gutter); }
 .lobby-page .lobby-copy { max-width: 380px; padding-inline: 0; }
 .lobby-page .lobby-copy .lobby-title { white-space: nowrap; }
-.lobby-page .match-lobby.is-stage .match-body { position: absolute; z-index: 4; top: 24px; bottom: 24px; right: var(--gutter); width: min(400px, 34%); padding: 4px 20px 16px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px; background: rgba(23, 20, 18, .72); color: #fff; backdrop-filter: blur(12px); scrollbar-color: rgba(255, 255, 255, .3) transparent; }
+.lobby-page .match-lobby.is-stage .match-body { position: absolute; z-index: 4; top: 24px; bottom: 24px; right: var(--gutter); width: min(400px, 34%); padding: 4px 20px 16px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px; background: rgba(23, 20, 18, .9); color: #fff; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
 .lobby-page .match-game { border-top-color: rgba(255, 255, 255, .14); }
 .lobby-page .match-game:first-child { border-top: 0; }
 .lobby-page .match-game .muted, .lobby-page .match-game .match-roster small { color: rgba(255, 255, 255, .65); }
@@ -177,7 +177,7 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-march.is-hover { cursor: pointer; }
 .lobby-march-tags { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .lobby-march-tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding-bottom: 4px; will-change: transform; }
-.lobby-march-tag strong { max-width: 11rem; padding: 3px 10px; border-radius: 999px; background: rgba(23, 20, 18, .78); color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(4px); }
+.lobby-march-tag strong { max-width: 11rem; padding: 3px 10px; border-radius: 999px; background: rgba(23, 20, 18, .78); color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lobby-march-tag small { color: rgba(255, 255, 255, .85); font-size: 11px; font-weight: 800; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
 .lobby-march-tag small[hidden] { display: none; }
 .lobby-march-tag.is-me strong { background: var(--red, #c8102e); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
@@ -226,7 +226,7 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-hq-watch:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .lobby-hq-watch.is-off { background: rgba(10, 9, 8, .55); color: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 .lobby-hq-id { color: rgba(255, 255, 255, .7); font-size: 12px; font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-.lobby-hq-arrow, .lobby-motion { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: rgba(20, 18, 16, .72); color: #fff; font: 900 22px/1 Mulish, Arial, sans-serif; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); backdrop-filter: blur(6px); transition: translate .15s ease-out, background-color .15s ease-out, scale .1s ease-out; }
+.lobby-hq-arrow, .lobby-motion { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: rgba(20, 18, 16, .72); color: #fff; font: 900 22px/1 Mulish, Arial, sans-serif; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); transition: translate .15s ease-out, background-color .15s ease-out, scale .1s ease-out; }
 .lobby-hq-arrow { top: 50%; z-index: 20; margin-top: -22px; }
 .lobby-hq-arrow:hover:not(:disabled), .lobby-motion:hover { translate: 0 -1px; background: rgba(40, 36, 33, .85); }
 .lobby-hq-arrow:active:not(:disabled), .lobby-motion:active { scale: .95; }
@@ -238,7 +238,8 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-motion { right: 16px; bottom: 16px; z-index: 5; font-size: 0; }
 .lobby-motion::before { content: ''; width: 12px; height: 14px; border-left: 4px solid #fff; border-right: 4px solid #fff; box-sizing: border-box; }
 .lobby-motion[data-state="paused"]::before { width: 0; height: 0; border-style: solid; border-width: 8px 0 8px 13px; border-color: transparent transparent transparent #fff; margin-left: 4px; }
-/* Inside the HQ the lobby copy steps aside. */
+/* Inside the HQ the lobby copy and the games panel step aside: the screens show the games. */
+.match-lobby.is-hq .match-body { display: none; }
 .match-lobby.is-hq .lobby-copy { opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
 .match-lobby.is-hq .lobby-scene::after { opacity: 0; transition: opacity .4s ease; }
 @media (max-width: 720px) {

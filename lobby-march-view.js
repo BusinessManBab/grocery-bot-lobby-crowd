@@ -1,5 +1,5 @@
 import { COLORS, mix } from './looks.js';
-import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=13';
+import { BOT, DESIGN, HQ, MARCH, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=14';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -67,10 +67,28 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   // and back, at two sizes: one for the biggest bot on screen, a small one for the crowd far down the
   // road. The face is drawn on top and animated: eyes 4.7 x 7 units either side of the middle.
   const [VX, VY, VW, VH] = DESIGN.view;
-  let res = 0; // canvas px per design unit of the big sprites
-  const lowRes = () => clamp(Math.round(res / 4 * 2) / 2, 1.5, res || 1.5);
+  // Sprites come in sizes (canvas px per design unit), each a step of root 2 up from the last; a bot
+  // uses the smallest one at least as big as it is drawn, so a sprite is only ever shrunk (sharp),
+  // never blown up (blurry), and a crowd of small bots never pays for big sprites.
+  const LEVELS = Array.from({ length: 14 }, (_, k) => .75 * Math.SQRT2 ** k);
+  const levelFor = need => { let l = 0; while (l < LEVELS.length - 1 && LEVELS[l] < need) l++; return l; };
+  // The size for a bot: one already baked up to three steps bigger beats baking a new one (a bot
+  // rising out of a portal or walking closer changes size a little all the time). Inside the round
+  // your bot keeps the biggest it needs for the whole start (baked beforehand by warm()).
+  let leaderLevel = -1;
+  const crowdLevel = () => levelFor((region ? orbit(marchView(region)).f * DESIGN.unit * BOT.me / MARCH.dist : 8) * (size?.dpr || 1));
+  function levelOf(bot, p, d, back) {
+    if (bot.me && mode !== 'march' && leaderLevel >= 0) return leaderLevel;
+    // Nobody but you is ever drawn bigger than you are in the waiting room.
+    const l = Math.min(levelFor(p.K * d * Math.max(p.sx, p.sy)), bot.me ? LEVELS.length - 1 : crowdLevel());
+    const has = k => sheets.has(`${k}|${bot.shape.name}|${bot.entry.look.color}|${back ? 1 : 0}`);
+    for (let k = l; k <= Math.min(LEVELS.length - 1, l + 3); k++) if (has(k)) return k;
+    // Leaving at the start of the round: whatever sprite the bot already has, nothing new.
+    if (!bot.me && mode !== 'march') for (let k = LEVELS.length - 1; k >= 0; k--) if (has(k)) return k;
+    return l;
+  }
   const sheets = new Map(), faces = new Map();
-  function bake(w, h, r = res) {
+  function bake(w, h, r) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(w * r));
     c.height = Math.max(1, Math.ceil(h * r));
@@ -104,13 +122,13 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
   // A bot's body in a shape and colour, front or back (mirrored: the light from the other side, its
   // lower half in shade), as a canvas over DESIGN.view. `low` for the far crowd.
-  function sheet(shape, colour, back, low) {
-    const key = `${low ? 1 : 0}|${shape.name}|${colour}|${back ? 1 : 0}`;
+  function sheet(shape, colour, back, level) {
+    const key = `${level}|${shape.name}|${colour}|${back ? 1 : 0}`;
     let c = sheets.get(key);
     if (c) return c;
-    const r = low ? lowRes() : res;
+    const r = LEVELS[level];
     if (back) {
-      const front = sheet(shape, colour, false, low);
+      const front = sheet(shape, colour, false, level);
       if (!front) return null;
       c = bake(VW, VH, r);
       const b = c.getContext('2d');
@@ -159,7 +177,10 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     // The basket (public/static/grocery-bot.js basket()): its handle, then the basket resting in the
     // top of the body.
     b.setTransform(r, 0, 0, r, -VX * r, -VY * r);
-    const t = -H;
+    // Sit the basket down into the dome until its bottom corners (6.6 units out) rest on the body.
+    let seat = 2.2;
+    if (out) for (let y = -H + .2; y < -H * .5; y += .2) { const [l, rr] = out.at(y); if (rr - l >= 13.6) { seat = y + H + .4; break; } }
+    const t = -H + seat;
     b.lineCap = 'round';
     for (const [width, colour2] of [[2.6, '#cfc7c1'], [1.4, '#ffffff']]) {
       b.strokeStyle = colour2;
@@ -189,11 +210,12 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
   // Faces, around the eye line: eyes either side of the middle.
   const face = { x: -10, y: -6, w: 20, h: 12 };
-  function faceSprite(kind, ink, state) {
-    const key = `${kind}|${ink}|${state}`;
+  function faceSprite(kind, ink, state, level) {
+    const key = `${level}|${kind}|${ink}|${state}`;
     let c = faces.get(key);
     if (c) return c;
-    c = bake(face.w, face.h);
+    const res = LEVELS[level];
+    c = bake(face.w, face.h, res);
     const g = c.getContext('2d');
     g.scale(res, res);
     g.translate(-face.x, -face.y);
@@ -274,6 +296,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   let gazeX = null, look = 0; // HQ: where your game's screen is, and how far your bot has turned to it
   let pointer = null, gaze = null, hovered = null, pinned = null, pinnedUntil = 0;
   let raf = 0, lastDraw = 0, visible = true, dead = false, shown = false, hideTimer = 0;
+  let screensShown = '';
   let interval = 1000 / FPS, hopClock = 0, travel = 0, lastHq = HQ.far, walkRate = 1, inside = null;
   let t0 = performance.now();
   // Paused (the pause button): time stands still until it plays again.
@@ -293,14 +316,28 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
   function setRegion(next) { region = next; request(); }
 
-  function setRes(maxK, force = false) {
-    if (!size || (!force && mode !== 'march' && res)) return;
-    const want = clamp(Math.ceil(maxK * 1.15 * size.dpr * 2) / 2, 1, 40);
-    if (want > res || want < res / 2) {
-      res = want;
-      sheets.clear();
-      faces.clear();
+
+  // Bake your bot's sprites for the start of the round ahead of time (front and back, the sizes it is
+  // drawn at walking up to the HQ and sitting in its chair), a little at a time while the lobby
+  // waits, so the flight itself never stops to bake. `now` bakes everything at once.
+  let warmTimer = 0, warmKey = '';
+  function warm(bot, now = false) {
+    if (!size || !region) return;
+    const end = orbit(hqView(region)), q = end.project([0, 0, 0]), d = size.dpr;
+    const big = [end.f * DESIGN.unit * BOT.me / q.depth, room(region, size.height).chair.tall * DESIGN.unit].map(K => levelFor(K * d * 1.06));
+    const key = `${bot.shape.name}|${bot.entry.look.color}|${bot.entry.look.eyes}|${big}`;
+    leaderLevel = Math.max(...big);
+    if (key === warmKey && !now) return;
+    warmKey = key;
+    const jobs = [];
+    for (const level of [leaderLevel]) {
+      jobs.push(() => sheet(bot.shape, bot.entry.look.color, true, level), () => sheet(bot.shape, bot.entry.look.color, false, level));
+      for (const st of ['open', 'blink', 'happy']) jobs.push(() => faceSprite(bot.entry.look.eyes, lightColour(bot.entry.look.color), st, level));
     }
+    clearTimeout(warmTimer);
+    if (now) { for (const job of jobs) job(); return; }
+    const next = () => { const job = jobs.shift(); if (!job) return; job(); warmTimer = setTimeout(next, 60); };
+    warmTimer = setTimeout(next, 800);
   }
 
   // The roster: { key, look, me, place (0 = your spot in front, then lobby-march.js places), rank,
@@ -330,6 +367,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     arrivals.sort((a, b) => a.place - b.place);
     const span = Math.min(3, .15 + arrivals.length * .06);
     arrivals.forEach((bot, i) => { bot.spawnT = now + .25 + (arrivals.length > 1 ? span * i / (arrivals.length - 1) : 0); });
+    const me = [...bots.values()].find(bot => bot.me && !bot.leaveT);
+    if (me && mode === 'march') warm(me);
     request();
   }
 
@@ -343,10 +382,10 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     // Opened mid-round (or no motion): straight to your chair inside.
     startT = reduced || direct ? now - START_END : now;
     lastHq = HQ.far;
-    // Size the sprites once for the biggest your bot gets (walking, then in its chair): no re-bakes
-    // in the middle of the flight.
-    const end = orbit(hqView(region)), q = end.project([0, 0, 0]);
-    setRes(Math.max(end.f * DESIGN.unit * BOT.me / q.depth, room(region, size.height).chair.tall * DESIGN.unit), true);
+    // Your bot's big sprites (walking up to the HQ, in its chair) are normally ready by now (warm);
+    // if not, bake them before the flight rather than in the middle of it.
+    const me = [...bots.values()].find(bot => bot.me);
+    if (me) warm(me, true);
     // The bots near you beam off one after another; the crowd further back fades out together, at
     // once, so the swing round starts with only a few bots left to draw.
     const others = [...bots.values()].filter(bot => !bot.me && !bot.leaveT).sort((a, b) => a.place - b.place);
@@ -432,7 +471,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       }
     }
     if (bot.me && mode !== 'march') tilt += look * 3;
-    const turned = clamp((cam.view.yaw - .42 * Math.PI) / (.16 * Math.PI), 0, 1);
+    // Only your bot turns its back to the camera; the others are on their way out by then.
+    const turned = bot.me ? clamp((cam.view.yaw - .42 * Math.PI) / (.16 * Math.PI), 0, 1) : 0;
     return { x: q.x, y: q.y, depth: q.depth, K, lift: bounce, alpha, tilt, sy, sx: 1 / Math.sqrt(Math.max(.6, sy)), world: p, air: lift, port, turned };
   }
 
@@ -684,25 +724,94 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   // --- Inside the HQ ---------------------------------------------------------------------------
   // A dark screening room: the screen wall across the top (the game screens go on it), a carpeted
   // floor running back to it, light strips on the ceiling, the glow of the screens on everything.
-  function drawRoom() {
-    const w = size.width, h = size.height, { band } = room(region, h);
+  // Inside the HQ, a control room in the dark: a wall of screens with a glowing bezel, spotlights
+  // from a ceiling rig, a polished floor that mirrors the screens, a red light strip along the foot of
+  // the wall, a pool of light round your chair, and dust drifting in the beams. The still parts are
+  // drawn once; every frame adds the light strip's pulse and the dust.
+  let roomStill = null, roomKey = '';
+  function drawRoom(now) {
+    const w = size.width, h = size.height, { band, chair } = room(region, h);
+    const key = `${bg.width}x${bg.height}|${band.top}|${band.bottom}|${band.left}|${band.width}`;
+    if (key !== roomKey) {
+      roomStill ||= document.createElement('canvas');
+      roomStill.width = bg.width; roomStill.height = bg.height;
+      const real = g;
+      g = roomStill.getContext('2d');
+      drawRoomStill(w, h, band, chair);
+      g = real;
+      roomKey = key;
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, bg.width, bg.height);
+    g.drawImage(roomStill, 0, 0);
     g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    // A dark room: the screens are the light. A floor that mirrors them, a soft pool where you sit.
-    g.fillStyle = vertical(g, 0, h, [[0, '#0b0a09'], [.7, '#121010'], [1, '#080707']]);
-    g.fillRect(0, 0, w, h);
-    const cx = band.left + band.width / 2, floor = band.bottom + 18;
+    const foot = band.bottom + 22, pulse = reduced ? .8 : .7 + .3 * Math.sin(now * 1.6);
     light(g, () => {
-      const glow = g.createRadialGradient(cx, band.top + (band.bottom - band.top) / 2, 0, cx, band.top + (band.bottom - band.top) / 2, Math.max(w, h) * .65);
-      glow.addColorStop(0, 'rgba(120, 200, 230, .1)'); glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
+      // The light strip along the foot of the wall.
+      const strip = g.createLinearGradient(0, foot - 10, 0, foot + 10);
+      strip.addColorStop(0, 'rgba(232, 37, 63, 0)'); strip.addColorStop(.5, `rgba(232, 37, 63, ${(.55 * pulse).toFixed(3)})`); strip.addColorStop(1, 'rgba(232, 37, 63, 0)');
+      g.fillStyle = strip;
+      g.fillRect(0, foot - 10, w, 20);
+      g.fillStyle = `rgba(255, 120, 135, ${(.9 * pulse).toFixed(3)})`;
+      g.fillRect(0, foot - .75, w, 1.5);
+      // Dust in the beams.
+      if (!reduced) {
+        for (let i = 0; i < 46; i++) {
+          const x = (noise(i, 31) * w + now * (6 + 10 * noise(i, 32))) % w;
+          const y = band.top + ((noise(i, 33) * (h - band.top) - now * (4 + 6 * noise(i, 34))) % (h - band.top) + (h - band.top)) % (h - band.top);
+          const a = (.15 + .35 * noise(i, 35)) * (.6 + .4 * Math.sin(now * (.7 + noise(i, 36)) + i));
+          g.fillStyle = `rgba(255, 236, 214, ${Math.max(0, a).toFixed(3)})`;
+          const r = .6 + noise(i, 37) * 1.1;
+          g.fillRect(x - r / 2, y - r / 2, r, r);
+        }
+      }
+    });
+  }
+  function drawRoomStill(w, h, band, chair) {
+    g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = vertical(g, 0, h, [[0, '#0a0908'], [.6, '#100e0d'], [1, '#070606']]);
+    g.fillRect(0, 0, w, h);
+    const cx = band.left + band.width / 2, cy = (band.top + band.bottom) / 2, foot = band.bottom + 22;
+    // Spotlights from the ceiling rig, between and either side of the screens.
+    light(g, () => {
+      for (let i = 0; i < 6; i++) {
+        const x = band.left + band.width * (.08 + i * .168), top = 0, spread = w * .07;
+        const cone = g.createLinearGradient(0, top, 0, h);
+        cone.addColorStop(0, 'rgba(255, 238, 214, .1)'); cone.addColorStop(.7, 'rgba(255, 238, 214, .03)'); cone.addColorStop(1, 'rgba(255, 238, 214, 0)');
+        g.fillStyle = cone;
+        g.beginPath(); g.moveTo(x - 6, top); g.lineTo(x + 6, top); g.lineTo(x + spread, h); g.lineTo(x - spread, h); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255, 244, 226, .7)';
+        g.fillRect(x - 7, 0, 14, 3);
+      }
+      // The screens' glow on the room.
+      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * .7);
+      glow.addColorStop(0, 'rgba(120, 200, 230, .12)'); glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
       g.fillStyle = glow;
       g.fillRect(0, 0, w, h);
-      g.fillStyle = vertical(g, floor, h, [[0, 'rgba(140, 210, 235, .08)'], [.35, 'rgba(140, 210, 235, .02)'], [1, 'rgba(0, 0, 0, 0)']]);
-      g.fillRect(0, floor, w, h - floor);
     });
-    g.fillStyle = 'rgba(255, 255, 255, .06)';
-    g.fillRect(0, floor, w, 1);
-    const r = Math.hypot(w, h) / 2, vignette = g.createRadialGradient(w / 2, h * .45, r * .45, w / 2, h * .45, r);
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)'); vignette.addColorStop(1, 'rgba(0, 0, 0, .55)');
+    // The screen wall's bezel: a black slab with a fine bright edge.
+    const pad = 16, x0 = band.left - pad, y0 = band.top - pad, bw = band.width + 2 * pad, bh = band.bottom - band.top + 2 * pad;
+    g.fillStyle = '#040404';
+    g.beginPath(); g.roundRect(x0, y0, bw, bh, 22); g.fill();
+    g.strokeStyle = 'rgba(255, 255, 255, .1)';
+    g.lineWidth = 1;
+    g.stroke();
+    // The polished floor: a mirror of the screen wall, fading out towards you.
+    const fy = foot + 1;
+    g.fillStyle = vertical(g, fy, h, [[0, '#121010'], [1, '#090808']]);
+    g.fillRect(0, fy, w, h - fy);
+    light(g, () => {
+      g.fillStyle = vertical(g, fy, fy + (h - fy) * .7, [[0, 'rgba(130, 205, 230, .14)'], [1, 'rgba(130, 205, 230, 0)']]);
+      g.fillRect(x0 + 20, fy, bw - 40, (h - fy) * .7);
+      // A pool of light round your chair.
+      const pool = g.createRadialGradient(chair.x, h, 0, chair.x, h, chair.tall * 1.1);
+      pool.addColorStop(0, 'rgba(255, 214, 170, .16)'); pool.addColorStop(1, 'rgba(255, 214, 170, 0)');
+      g.fillStyle = pool;
+      g.fillRect(chair.x - chair.tall * 1.2, h - chair.tall * 1.2, chair.tall * 2.4, chair.tall * 1.2);
+    });
+    const r = Math.hypot(w, h) / 2, vignette = g.createRadialGradient(w / 2, h * .45, r * .5, w / 2, h * .45, r);
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)'); vignette.addColorStop(1, 'rgba(0, 0, 0, .6)');
     g.fillStyle = vignette;
     g.fillRect(0, 0, w, h);
   }
@@ -822,14 +931,14 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     ctx.setTransform(cos * a * d, sin * a * d, -sin * e * d, cos * e * d, p.x * d, (p.y - p.lift) * d);
   }
   function drawFront(bot, p, alpha, now, d) {
-    const look = bot.entry.look, low = p.K * d < lowRes() * 1.4, body = sheet(bot.shape, look.color, false, low);
+    const look = bot.entry.look, level = levelOf(bot, p, d, false), body = sheet(bot.shape, look.color, false, level);
     if (!body) return false;
     ctx.globalAlpha = alpha;
     place(p, d);
     ctx.drawImage(body, VX, VY, VW, VH);
-    // A face only where it is big enough to see.
-    if (bot.shape.h * p.K < 14) return true;
-    const f = faceSprite(look.eyes, lightColour(look.color), state(bot, now));
+    // A face only where it is big enough to see (and not on the bots leaving as the round starts).
+    if (bot.shape.h * p.K < 14 || (!bot.me && mode !== 'march')) return true;
+    const f = faceSprite(look.eyes, lightColour(look.color), state(bot, now), level);
     let gx = 0, gy = 0;
     if (gaze) {
       gx = clamp((gaze[0] - p.x) / 380, -1, 1);
@@ -843,7 +952,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
   // Your bot from behind.
   function drawBack(bot, p, alpha, d) {
-    const body = sheet(bot.shape, bot.entry.look.color, true, p.K * d < lowRes() * 1.4);
+    const body = sheet(bot.shape, bot.entry.look.color, true, levelOf(bot, p, d, true));
     if (!body) return false;
     ctx.globalAlpha = alpha;
     place(p, d);
@@ -889,8 +998,9 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       // Past the door (under the flash) the picture is the room inside.
       if (s.inside >= .5) inside = s;
       if (s.done && mode === 'start') mode = 'hq';
-      scene.style.setProperty('--hq-screens', s.screens.toFixed(3));
-      scene.classList.toggle('is-arrived', s.screens >= .99);
+      // Only touch the page when the value changes: a style change every frame costs a restyle.
+      const shown = s.screens.toFixed(2);
+      if (shown !== screensShown) { screensShown = shown; scene.style.setProperty('--hq-screens', shown); scene.classList.toggle('is-arrived', s.screens >= .99); }
     }
     if (mode === 'march' && !reduced) travel += dt * PACE;
     // Beamed-out bots leave for good.
@@ -899,7 +1009,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     const key = `${size.width}x${size.height}|${Object.values(cam.view).join()}`;
     if (key !== camKey) { camKey = key; camVersion++; }
-    if (inside) drawRoom(); else drawWorld(now, hq);
+    if (inside) drawRoom(now); else drawWorld(now, hq);
     // A few random hops keep the march alive.
     const list = [...bots.values()];
     if (!reduced && list.length && mode === 'march') {
@@ -923,12 +1033,12 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       if (bot.spawnT !== null && now < bot.spawnT) continue;
       if (inside && !bot.me) continue;
       const p = inside && bot.me ? seated(bot, now, inside) : pose(bot, now);
-      if (p.depth < .3) continue;
+      // As the camera swings round it passes through the rows behind you: skip a bot that close.
+      if (p.depth < (bot.me || mode === 'march' ? .3 : 3.5)) continue;
       poses.push([bot, p]);
     }
     poses.sort((a, b) => b[1].depth - a[1].depth);
     order = poses.map(([bot]) => bot);
-    setRes(Math.max(0, ...poses.map(([, p]) => p.K)));
     const shade = shadow();
     let loading = false;
     for (const [bot, p] of poses) {
