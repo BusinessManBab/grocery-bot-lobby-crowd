@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Preview of the grocerybot.no ranked lobby with 10, 11, 20, 50, 100 or 1000 players checked in.">
+<meta name="description" content="Preview of the grocerybot.no ranked lobby: your bot leads a march of everyone checked in, then walks to the HQ when the round starts.">
 <meta name="theme-color" content="#c8102e">
 <title>Lobby Crowd Preview</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="css/site-base.css">
 <link rel="stylesheet" href="css/garage.css">
-<link rel="stylesheet" href="css/match-lobby.css?v=6">
+<link rel="stylesheet" href="css/match-lobby.css?v=7">
 <style>
 /* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
 :root {
@@ -72,16 +72,16 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     <div class="controls" role="group" aria-label="Players checked in">
       <span id="players-label">Players</span>
       <div class="seg" id="counts">
-        <button type="button" id="n-10" data-n="10" aria-pressed="true">10</button>
-        <button type="button" id="n-11" data-n="11" aria-pressed="false">11</button>
-        <button type="button" id="n-20" data-n="20" aria-pressed="false">20</button>
-        <button type="button" id="n-50" data-n="50" aria-pressed="false">50</button>
-        <button type="button" id="n-100" data-n="100" aria-pressed="false">100</button>
-        <button type="button" id="n-1000" data-n="1000" aria-pressed="false">1000</button>
+        <button type="button" data-n="1" aria-pressed="false">1</button>
+        <button type="button" data-n="10" aria-pressed="false">10</button>
+        <button type="button" data-n="40" aria-pressed="true">40</button>
+        <button type="button" data-n="100" aria-pressed="false">100</button>
+        <button type="button" data-n="1000" aria-pressed="false">1000</button>
       </div>
-      <button type="button" class="join" id="join">+1 checks in</button>
+      <button type="button" class="join" id="join">+1 joins</button>
       <button type="button" class="join" id="leave">&minus;1 leaves</button>
-      <button type="button" class="join replay" id="replay">Replay 10 &rarr; 11</button>
+      <button type="button" class="join" id="respawn">Replay my portal</button>
+      <button type="button" class="join replay" id="start">Start the round</button>
     </div>
   </div>
 </header>
@@ -90,12 +90,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   <section id="match-lobby" aria-labelledby="match-title" class="match-lobby is-stage">
     <div class="lobby-stage">
       <div class="lobby-scene" data-lobby-scene>
-        <picture class="lobby-plate">
-          <source media="(max-width: 720px)" type="image/avif" srcset="static/hero/lobby-phone.avif">
-          <source media="(max-width: 720px)" srcset="static/hero/lobby-phone.jpg">
-          <source type="image/avif" srcset="static/hero/lobby.avif">
-          <img src="static/hero/lobby.jpg" alt="" width="1920" height="1080" decoding="async">
-        </picture>
         <ul id="match-roster" class="match-roster lobby-lineup" aria-label="Checked-in bots" hidden></ul>
       </div>
       <div class="lobby-copy">
@@ -104,19 +98,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
           <p id="match-date">Sunday 29 November 2026 at 19:00 CET</p>
         </header>
         <p id="match-status" role="status">Check-in is open. Start your bot before the scheduled start.</p>
-        <p id="match-count">10 bots checked in</p>
+        <p id="match-count">40 bots checked in</p>
         <div id="match-command">
           <p>Join from your bot folder.</p>
           <pre><code>grocerybot ranked</code></pre>
         </div>
-        <p class="preview-note">Preview with example players and made-up ratings. When the 11th player checks in, the lineup hops up into the stands while a drone flies up. The three best-rated players stand on the 1-2-3 podium in the middle; the next best get gold star seats. Drop back to 10 and the drone lands and everyone hops back down. Hover a bot to see its name and rating, click to poke it. Your bot wears the red tag.</p>
+        <p class="preview-note">Preview with example players and made-up ratings. Your bot leads the march; everyone else who checks in is dropped in by a portal at the back. Start the round and the others beam off to their games while the camera swings round behind your bot and it walks to the HQ. Scroll the screens side to side to look at every game; your bot keeps watching yours.</p>
       </div>
     </div>
   </section>
 </main>
 
 <script type="module">
-import { createLobbyStage } from './lobby-stage.js?v=6';
+import { createLobbyStage } from './lobby-stage.js?v=7';
 
 const section = document.getElementById('match-lobby');
 const stage = createLobbyStage(section);
@@ -139,7 +133,10 @@ const people = Array.from({ length: 1001 }, (_, i) => i === 0
 
 // Same markup as match-lobby.js renderRoster: the bot, the name and the owner line.
 const entries = [];
+const status = document.getElementById('match-status');
+let running = false;
 function setCount(n) {
+  if (running) return;
   while (entries.length > n) {
     const entry = entries.pop();
     entry.bot.destroy?.();
@@ -158,7 +155,7 @@ function setCount(n) {
     node.classList.toggle('is-me', person.me);
     node.dataset.rating = person.rating == null ? '' : String(person.rating);
     frag.append(node);
-    entries.push({ node, bot });
+    entries.push({ node, bot, person });
   }
   roster.append(frag);
   roster.hidden = !roster.childElementCount;
@@ -168,23 +165,56 @@ function setCount(n) {
   document.getElementById('leave').disabled = n <= 1;
 }
 
-let replayTimer = 0;
-const set = n => { clearTimeout(replayTimer); setCount(n); };
+// The round: one game per ten players, on the real maps; yours is one of them.
+const MAPS = ['Oslo', 'Bergen', 'Trondheim', 'Tromsø', 'Bodø', 'Molde', 'Kongsberg', 'Grimstad'];
+const me = { look: people[0].look, name: people[0].name };
+function startRound() {
+  running = true;
+  const n = Math.max(2, Math.min(24, Math.ceil(entries.length / 10)));
+  const games = Array.from({ length: n }, (_, i) => {
+    const code = (0x1a2b3c4d + i * 0x9e3779b1 >>> 0).toString(16).toUpperCase().slice(0, 6);
+    return { code, map: MAPS[i % MAPS.length], status: i === n - 1 ? 'queued' : 'running', href: `#game-${code}` };
+  });
+  const mine = games[Math.min(games.length - 2, Math.floor(n / 2))].code;
+  // The roster moves into the game cards, as on the real page: the waiting room empties.
+  for (const entry of entries) entry.node.remove();
+  stage.setMatch({ status: 'running', games, mine, me });
+  status.textContent = 'The round is running.';
+  document.getElementById('start').textContent = 'Back to check-in';
+  for (const id of ['join', 'leave', 'respawn']) document.getElementById(id).disabled = true;
+}
+function backToCheckin() {
+  running = false;
+  stage.setMatch({ status: 'checkin', games: [], mine: null, me });
+  const n = entries.length;
+  entries.length = 0;
+  setCount(n);
+  status.textContent = 'Check-in is open. Start your bot before the scheduled start.';
+  document.getElementById('start').textContent = 'Start the round';
+  document.getElementById('respawn').disabled = false;
+}
+
+let trickle = 0;
+const set = n => { clearInterval(trickle); setCount(n); };
 document.getElementById('counts').addEventListener('click', e => {
   const button = e.target.closest('button[data-n]');
   if (button) set(Number(button.dataset.n));
 });
 document.getElementById('join').addEventListener('click', () => set(Math.min(people.length, entries.length + 1)));
 document.getElementById('leave').addEventListener('click', () => set(Math.max(1, entries.length - 1)));
-// Ten in the lineup; a moment later the eleventh checks in. From a crowd, wait for the drone to land first.
-function replay() {
-  const wait = entries.length > 10 ? 3400 : 1400;
-  set(10);
-  replayTimer = setTimeout(() => setCount(11), wait);
-}
-document.getElementById('replay').addEventListener('click', replay);
-setCount(10);
-replayTimer = setTimeout(() => setCount(11), 1800);
+// Your bot leaves and comes back: its portal again.
+document.getElementById('respawn').addEventListener('click', () => {
+  const mine = entries[0];
+  if (!mine || running) return;
+  mine.node.remove();
+  setTimeout(() => roster.prepend(mine.node), 1100);
+});
+document.getElementById('start').addEventListener('click', () => { clearInterval(trickle); running ? backToCheckin() : startRound(); });
+stage.setMatch({ status: 'checkin', games: [], mine: null, me });
+setCount(40);
+// A few more players check in over the first seconds: watch the portals at the back.
+let extra = 0;
+trickle = setInterval(() => { if (++extra > 8) clearInterval(trickle); else setCount(entries.length + 1); }, 1700);
 </script>
 </body>
 </html>
