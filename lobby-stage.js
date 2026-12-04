@@ -1,11 +1,17 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours, room } from './lobby-march.js?v=11';
-import { createMarchView } from './lobby-march-view.js?v=11';
-import { createHqScreens } from './lobby-hq.js?v=11';
+import { assignPlaces, honours, room } from './lobby-march.js?v=12';
+import { createMarchView } from './lobby-march-view.js?v=12';
+import { createHqScreens } from './lobby-hq.js?v=12';
 
 const ASSETS = 'static/hero/';
+// The launch page's picture of a town, by its name (Bodø -> bodo); null for towns without one.
+const ART = new Set(['bergen', 'bodo', 'grimstad', 'molde', 'oslo', 'tromso', 'trondheim']);
+const townArt = name => {
+  const slug = name.toLowerCase().replace(/ø/g, 'o').replace(/å/g, 'a').replace(/æ/g, 'ae').normalize('NFD').replace(/[^a-z]/g, '');
+  return ART.has(slug) ? `${ASSETS.replace('hero/', 'launch/')}${slug}.svg` : null;
+};
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
 
 // The lobby stage (lobby-march.js). While check-in is open your bot stands in front on a road and
@@ -22,7 +28,7 @@ export function createLobbyStage(section) {
   const lazy = new Set();
   const B = META.bot;
   const view = scene ? createMarchView(scene, { meta: META, sprite, reduced }) : null;
-  const screens = scene ? createHqScreens(scene, { reduced, onMove: x => view.setGaze(x) }) : null;
+  const screens = scene ? createHqScreens(scene, { reduced, onMove: x => view.setGaze(x), art: townArt }) : null;
   // The scene never stops moving on its own: a button stops and starts it (not needed without motion).
   const pause = scene && !reduced ? Object.assign(document.createElement('button'), { type: 'button', className: 'lobby-motion' }) : null;
   if (pause) {

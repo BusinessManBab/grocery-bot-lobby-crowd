@@ -1,5 +1,5 @@
-import { COLORS } from './looks.js';
-import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=11';
+import { COLORS, mix } from './looks.js';
+import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=12';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -171,25 +171,32 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const src = sourceOf(shell), out = outlineOf(shape);
     const s = src ? src.scale : (B.baseRight[0] - B.baseLeft[0]) / shapeOf('bean').w; // render px per design unit
     const kx = (shell.naturalWidth || cw) / cw, ky = (shell.naturalHeight || ch) / ch;
-    if (src && out && shape.name !== 'bean') {
-      // Re-cut at three times the size, each row sampled smoothly between the render's rows, then
-      // shrunk with smoothing: no steps or seams in the gloss.
-      const R3 = r * 3, big = bake(VW, VH, R3), bb = big.getContext('2d');
-      bb.imageSmoothingQuality = 'high';
-      const H = shape.body, rows = Math.ceil(H * R3);
-      for (let j = 0; j < rows; j++) {
-        const yu = -H + (j + .5) / R3, f = -yu / H;
-        const sy = src.bottom - f * (src.bottom - src.top), sr = Math.round(sy);
-        const ls = src.L[sr] - 1, rs = src.R[sr] + 1, [lt, rt] = out.at(yu);
-        if (!(ls >= -1) || !(rt > lt)) continue;
-        bb.drawImage(shell, ls * kx, (sy - .5) * ky, (rs - ls) * kx, ky, (lt - VX) * R3, j + (-H - VY) * R3, (rt - lt) * R3, 1.02);
-      }
-      b.imageSmoothingQuality = 'high';
-      b.drawImage(big, 0, 0, c.width, c.height);
-      b.save();
-      b.globalCompositeOperation = 'destination-in';
+    if (out && shape.name !== 'bean') {
+      // Other shapes: the player's exact outline, filled and lit like the render (volume, a soft
+      // gloss, a rim light and a contact shadow), so every edge is the path's own clean edge.
+      const hex = COLORS[colour] || '#c8102e', w = shape.w, H = shape.body;
       b.setTransform(r, 0, 0, r, -VX * r, -VY * r);
-      b.fill(out.path);
+      b.save();
+      b.clip(out.path);
+      const vol = b.createRadialGradient(-w * .18, -H * .68, 0, -w * .05, -H * .45, Math.max(w, H) * .95);
+      vol.addColorStop(0, mix(hex, '#ffffff', .28)); vol.addColorStop(.5, hex); vol.addColorStop(1, mix(hex, '#000000', .5));
+      b.fillStyle = vol;
+      b.fillRect(-w, -H - 2, 2 * w, H + 4);
+      const ao = b.createLinearGradient(0, -H * .3, 0, 0);
+      ao.addColorStop(0, 'rgba(0, 0, 0, 0)'); ao.addColorStop(1, 'rgba(0, 0, 0, .32)');
+      b.fillStyle = ao;
+      b.fillRect(-w, -H * .3, 2 * w, H * .3 + 1);
+      const rim = b.createLinearGradient(w * .25, 0, w / 2, 0);
+      rim.addColorStop(0, 'rgba(255, 255, 255, 0)'); rim.addColorStop(1, 'rgba(255, 255, 255, .16)');
+      b.fillStyle = rim;
+      b.fillRect(w * .25, -H - 2, w, H + 4);
+      b.translate(-w * .2, -H * .7);
+      b.rotate(-.5);
+      b.scale(1, .62);
+      const gloss = b.createRadialGradient(0, 0, 0, 0, 0, w * .2);
+      gloss.addColorStop(0, 'rgba(255, 255, 255, .85)'); gloss.addColorStop(.45, 'rgba(255, 255, 255, .3)'); gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      b.fillStyle = gloss;
+      b.fillRect(-w * .2, -w * .2, w * .4, w * .4);
       b.restore();
     } else {
       // No outline to hand (the design script has not loaded): the render as it is.
@@ -309,8 +316,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
   function setRegion(next) { region = next; request(); }
 
-  function setRes(maxK) {
-    if (!size) return;
+  function setRes(maxK, force = false) {
+    if (!size || (!force && mode !== 'march' && res)) return;
     const want = clamp(Math.ceil(maxK * 1.15 * size.dpr * 2) / 2, 1, 40);
     if (want > res || want < res / 2) {
       res = want;
@@ -359,6 +366,10 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     // Opened mid-round (or no motion): straight to your chair inside.
     startT = reduced || direct ? now - START_END : now;
     lastHq = HQ.far;
+    // Size the sprites once for the biggest your bot gets (walking, then in its chair): no re-bakes
+    // in the middle of the flight.
+    const end = orbit(hqView(region)), q = end.project([0, 0, 0]);
+    setRes(Math.max(end.f * DESIGN.unit * BOT.me / q.depth, room(region, size.height).chair.tall * DESIGN.unit), true);
     const others = [...bots.values()].filter(bot => !bot.me && !bot.leaveT);
     others.forEach((bot, i) => { bot.leaveT = now + (direct || reduced ? 0 : (i / Math.max(1, others.length)) * START.beam); });
     request();
@@ -403,7 +414,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     if (bot.leaveT && now >= bot.leaveT) {
       const b = beamOut(now - bot.leaveT, bot.me ? RIFT_ME : RIFT);
-      port = { ...b, ring: null, leaving: true };
+      // Only the bots near you leave by a visible portal; the crowd further back just fades.
+      port = p[1] < 14 ? { ...b, ring: null, leaving: true } : null;
       lift = b.lift;
       alpha *= b.alpha;
     }
@@ -692,37 +704,22 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   function drawRoom() {
     const w = size.width, h = size.height, { band } = room(region, h);
     g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    g.fillStyle = vertical(g, 0, h, [[0, '#110f0e'], [.55, '#1a1715'], [1, '#0c0b0a']]);
+    // A dark room: the screens are the light. A floor that mirrors them, a soft pool where you sit.
+    g.fillStyle = vertical(g, 0, h, [[0, '#0b0a09'], [.7, '#121010'], [1, '#080707']]);
     g.fillRect(0, 0, w, h);
-    const vx = band.left + band.width / 2, vy = band.top + (band.bottom - band.top) * .55, floor = band.bottom + (h - band.bottom) * .12;
-    g.fillStyle = vertical(g, floor, h, [[0, '#2a1b17'], [1, '#3a1d19']]);
-    g.fillRect(0, floor, w, h - floor);
-    // Carpet seams running back to the screens.
-    g.strokeStyle = 'rgba(255, 255, 255, .05)';
-    g.lineWidth = 1;
-    for (let i = -10; i <= 10; i++) {
-      const bx = vx + i * w * .11, t = (floor - vy) / (h - vy);
-      g.beginPath(); g.moveTo(bx, h); g.lineTo(vx + (bx - vx) * t, floor); g.stroke();
-    }
-    // Light strips on the ceiling, closing in on the screens.
-    for (let i = 0; i < 4; i++) {
-      const t = .25 + i * .22, y = lerp(0, band.top * .7, 1 - t), half = w * .45 * (1 - t * .6);
-      g.fillStyle = `rgba(255, 226, 190, ${(.06 + .05 * (1 - t)).toFixed(3)})`;
-      g.fillRect(vx - half, y, 2 * half, Math.max(1.5, 6 * (1 - t)));
-    }
-    // The screen wall, and its glow on the room.
-    g.fillStyle = '#080706';
-    g.fillRect(band.left - 18, band.top - 12, band.width + 36, band.bottom - band.top + 24);
-    g.strokeStyle = 'rgba(126, 231, 255, .22)';
-    g.strokeRect(band.left - 18, band.top - 12, band.width + 36, band.bottom - band.top + 24);
+    const cx = band.left + band.width / 2, floor = band.bottom + 18;
     light(g, () => {
-      const glow = g.createRadialGradient(vx, band.bottom, 0, vx, band.bottom, Math.max(w, h) * .7);
-      glow.addColorStop(0, 'rgba(120, 200, 230, .12)'); glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
+      const glow = g.createRadialGradient(cx, band.top + (band.bottom - band.top) / 2, 0, cx, band.top + (band.bottom - band.top) / 2, Math.max(w, h) * .65);
+      glow.addColorStop(0, 'rgba(120, 200, 230, .1)'); glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
       g.fillStyle = glow;
       g.fillRect(0, 0, w, h);
+      g.fillStyle = vertical(g, floor, h, [[0, 'rgba(140, 210, 235, .08)'], [.35, 'rgba(140, 210, 235, .02)'], [1, 'rgba(0, 0, 0, 0)']]);
+      g.fillRect(0, floor, w, h - floor);
     });
-    const r = Math.hypot(w, h) / 2, vignette = g.createRadialGradient(w / 2, h / 2, r * .5, w / 2, h / 2, r);
-    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)'); vignette.addColorStop(1, 'rgba(0, 0, 0, .45)');
+    g.fillStyle = 'rgba(255, 255, 255, .06)';
+    g.fillRect(0, floor, w, 1);
+    const r = Math.hypot(w, h) / 2, vignette = g.createRadialGradient(w / 2, h * .45, r * .45, w / 2, h * .45, r);
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)'); vignette.addColorStop(1, 'rgba(0, 0, 0, .55)');
     g.fillStyle = vignette;
     g.fillRect(0, 0, w, h);
   }

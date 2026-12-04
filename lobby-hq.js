@@ -47,7 +47,7 @@ export function wheelSteps(events) {
   return steps;
 }
 
-export function createHqScreens(scene, { reduced = false, onMove = () => {} } = {}) {
+export function createHqScreens(scene, { reduced = false, onMove = () => {}, art = () => null } = {}) {
   const wrap = el('div', 'lobby-hq');
   wrap.hidden = true;
   const track = el('div', 'lobby-hq-track');
@@ -71,11 +71,13 @@ export function createHqScreens(scene, { reduced = false, onMove = () => {} } = 
 
   function make(code) {
     const node = el('article', 'lobby-hq-screen');
+    const info = el('div', 'lobby-hq-info');
     const badge = el('span', 'lobby-hq-badge', 'Your game');
     const map = el('h3', 'lobby-hq-map');
     const action = el('a', 'lobby-hq-watch');
     const id = el('small', 'lobby-hq-id');
-    node.append(badge, map, action, id);
+    info.append(map, id);
+    node.append(badge, info, action);
     return { code, node, badge, map, action, id };
   }
   function fill(c, game) {
@@ -83,6 +85,9 @@ export function createHqScreens(scene, { reduced = false, onMove = () => {} } = 
     c.node.classList.toggle('is-mine', isMine);
     c.badge.hidden = !isMine;
     const name = game.map || `Lobby ${game.code}`;
+    // The town's own art fills the screen (the launch page's pictures).
+    const url = game.map ? art(game.map) : null;
+    c.node.style.setProperty('--art', url ? `url("${url}")` : 'none');
     if (c.map.textContent !== name) c.map.textContent = name;
     const watch = game.status === 'finished' ? 'Watch replay' : game.status === 'queued' ? 'Starting soon'
       : game.status === 'cancelled' ? 'No contest' : 'Watch game';
