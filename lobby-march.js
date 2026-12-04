@@ -58,6 +58,8 @@ export function camera({ loc, target, f, cx, cy }) {
   const up = cross(right, forward);
   return {
     loc, target, f, cx, cy,
+    // How far in front of the camera a point is (negative behind it), unclamped.
+    depth: p => dot(sub(p, loc), forward),
     project(p) {
       const d = sub(p, loc);
       const z = Math.max(0.05, dot(d, forward));
@@ -322,13 +324,15 @@ export function loopOffset(i, pos, n) {
 // you while the camera swings round behind you, you all walk up the road to your stand, closing in
 // at a steady pace, and hop into your seats as the camera rises behind the stand; then the screen
 // lights up.
-export const START = { beam: 1.1, swing: 1.6, walk: 2.2, seat: 1.25, settle: 1.3 };
+export const START = { beam: 1.1, swing: 2, walk: 2.2, seat: 1.25, settle: 1.3 };
 // Into the seats one after another: each hop HOP_TIME long, HOP_GAP after the one before.
 export const HOP_TIME = .55, HOP_GAP = .07;
 const WALK0 = 0.5 + START.swing * 0.8, WALK1 = WALK0 + START.walk;
 export const START_END = WALK1 + Math.max(START.settle, START.seat) + 0.5;
-// Your game's bots beam in once the camera is round behind you, as the walk begins.
-export const teamArrives = i => 1.4 + i * 0.1;
+// Your game's bots appear beside you once the camera is round behind you, as the walk begins. They
+// are close to the camera then, so they fade in softly (a ring on the ground, no rift or beam of
+// light, which would flash across the whole picture that close).
+export const teamArrives = i => 2.3 + i * 0.08, TEAM_FADE = .4;
 // Bot i's hop into its seat, `since` seconds after the walk ended: how far along (0-1, eased), how
 // high it is above the straight line (a share of the arc) and its squash (crouch before, landing after).
 export function hopAt(since, i) {
@@ -346,7 +350,9 @@ export function startAt(t) {
   const covered = (w < 0.12 ? w * w / 0.24 : w - 0.06) / 0.94;
   const settle = smooth(clamp((t - (WALK1 - .1)) / START.settle, 0, 1));
   return {
-    swing: smooth(swing),
+    // A gentle ease (its fastest turn half again the average, not nearly twice): a fast swing of the
+    // whole picture strobes.
+    swing: swing * swing * (3 - 2 * swing),
     dist: lerp(STAND.far, STAND.final, covered),
     walking: w > 0 && w < 1,
     pace: (STAND.far - STAND.final) / START.walk / 0.94,

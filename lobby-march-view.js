@@ -1,5 +1,5 @@
 import { COLORS } from './looks.js';
-import { BACK_XS, BOT, DESIGN, HQ, LEAVE, WALKER, frontPlaces, hopAt, laneRoute, spawnBack, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=18';
+import { BACK_XS, TEAM_FADE, BOT, DESIGN, HQ, LEAVE, WALKER, frontPlaces, hopAt, laneRoute, spawnBack, MARCH, PACE, RIFT, RIFT_ME, ROAD, SPAWN, STAND, START, START_END, STEP, TEAM, beamOut, clamp, ground, hqView, lerp, lerpCam, lerpView, loopOffset, marchView, noise, orbit, portal, screenRect, slot, seatAt, smooth, standCam, startAt, teamArrives, walk, world } from './lobby-march.js?v=19';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -12,6 +12,7 @@ const INK = '#171412';
 const EYE = { w: 4.7, h: 7 };
 const FPS = 60;
 const HOP = 0.55;
+const FADE = .6; // seconds for the crowd to fade away as the round starts
 const TAU = Math.PI * 2;
 
 function lightColour(colour) {
@@ -361,12 +362,11 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     // Your bot's big sprites are normally ready by now (warm); if not, bake them before the walk.
     const me = [...bots.values()].find(bot => bot.me);
     if (me) warm(me, true);
-    // Everyone in the march beams off: the bots near you one after another, the crowd further back
-    // fading out together. The bots of your game come back beside you through their own portals.
+    // Everyone in the march leaves; the bots of your game appear beside you.
     const others = [...bots.values()].filter(bot => !bot.me && !bot.leaveT && bot.stand === undefined).sort((a, b) => a.place - b.place);
-    const near = others.filter(bot => bot.place <= 30);
-    near.forEach((bot, i) => { bot.leaveT = now + (startDirect ? 0 : (i / Math.max(1, near.length)) * START.beam); });
-    for (const bot of others) if (bot.place > 30) { bot.leaveT = now; bot.fade = true; }
+    // The march fades away together, softly: no portals here, the camera swings right past the front
+    // rows and their rifts would flash across the picture.
+    for (const bot of others) { bot.leaveT = now; bot.fade = true; }
     standBots(mine);
     // Bake their sprites now, at the sizes they walk and sit at, not in the middle of the walk.
     if (region && size) {
@@ -493,7 +493,13 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const seated = mode !== 'march' && (bot.me || bot.stand !== undefined);
     const p = seated ? standWorld(bot, now) : botWorld(bot, now);
     let lift = 0, alpha = 1, squash = 1, port = null;
-    if (bot.spawnT !== null) {
+    if (bot.spawnT !== null && bot.stand !== undefined) {
+      // A bot of a stand arriving: a soft fade in, and a ring on the ground.
+      const u = clamp((now - bot.spawnT) / TEAM_FADE, 0, 1);
+      alpha = smooth(u);
+      port = { rift: 0, beam: 0, ring: u < 1 ? u : null, lift: 0 };
+      if (u >= 1) bot.spawnT = null;
+    } else if (bot.spawnT !== null) {
       const pt = portal(now - bot.spawnT, bot.me ? RIFT_ME : RIFT);
       port = pt;
       if (pt.done) bot.spawnT = null;
@@ -503,7 +509,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     if (bot.leaveT && now >= bot.leaveT) {
       const b = beamOut(now - bot.leaveT, bot.me ? RIFT_ME : RIFT);
-      if (bot.fade) alpha *= clamp(1 - (now - bot.leaveT) / .35, 0, 1);
+      if (bot.fade) alpha *= 1 - smooth(clamp((now - bot.leaveT) / FADE, 0, 1));
       else {
         port = { ...b, ring: null, leaving: true };
         lift = b.lift;
@@ -573,6 +579,22 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
   }
   const circle = (x, y, z, r, steps = 24) => Array.from({ length: steps }, (_, i) => P([x + r * Math.cos(i / steps * TAU), y + r * Math.sin(i / steps * TAU), z]));
   const inFront = (...pts) => pts.every(p => p.depth > .4);
+  // A world polygon cut at a plane just in front of the camera and projected: a shape partly behind
+  // the camera (the ground beside the road as the camera swings round) is drawn as the part in front,
+  // never dropped one frame and flung across the picture the next. Fewer than 3 points: nothing shows.
+  const NEAR = .5;
+  function clipped(world) {
+    const out = [];
+    for (let i = 0; i < world.length; i++) {
+      const a = world[i], b = world[(i + 1) % world.length], da = cam.depth(a), db = cam.depth(b);
+      if (da >= NEAR) out.push(P(a));
+      if ((da >= NEAR) !== (db >= NEAR)) {
+        const t = (NEAR - da) / (db - da);
+        out.push(P([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]));
+      }
+    }
+    return out;
+  }
   function vertical(c, y0, y1, stops) {
     const grad = c.createLinearGradient(0, y0, 0, y1 === y0 ? y0 + 1 : y1);
     stops.forEach(([o, col]) => grad.addColorStop(o, col));
@@ -595,8 +617,8 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     c.lineWidth = .75;
     for (let i = 0; i < ys.length - 1; i++) {
       const a = ys[i], b = ys[i + 1];
-      const q = [P([x0, a, ground(a) + lift]), P([x1, a, ground(a) + lift]), P([x1, b, ground(b) + lift]), P([x0, b, ground(b) + lift])];
-      if (!inFront(...q)) continue;
+      const q = clipped([[x0, a, ground(a) + lift], [x1, a, ground(a) + lift], [x1, b, ground(b) + lift], [x0, b, ground(b) + lift]]);
+      if (q.length < 3) continue;
       polygon(c, q);
       c.fill();
       c.stroke();
@@ -664,8 +686,10 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       const pts = [];
       for (let i = 0; i <= 96; i++) {
         const az = i / 96 * TAU, z = top * (.35 + .65 * noise(i % 96, salt));
-        const p = P([Math.cos(az) * dist, Math.sin(az) * dist, z]);
-        if (p.depth > 1) pts.push(p);
+        const w = [Math.cos(az) * dist, Math.sin(az) * dist, z], p = P(w);
+        // Only points well in front (within about 70 degrees of where the camera looks): their ends
+        // are far outside the picture, so turning the camera never makes the hills jump.
+        if (cam.depth(w) > dist * .35) pts.push(p);
         else if (pts.length > 1) { fillRange(pts, colour, h); pts.length = 0; }
       }
       if (pts.length > 1) fillRange(pts, colour, h);
@@ -691,11 +715,14 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const camX = cam.loc[0], cell = 11;
     for (let c = Math.floor((camX - 170) / cell); c <= Math.ceil((camX + 170) / cell); c++) {
       const i = c + 1000, wide = 6 + noise(i, 71) * 4, tall = 9 + noise(i, 72) ** 2 * 38, y = -dist - 62 - noise(i, 73) * 34, x = c * cell;
+      const front = clipped([[x - wide / 2, y, 0], [x + wide / 2, y, 0], [x + wide / 2, y, tall], [x - wide / 2, y, tall]]);
+      if (front.length < 3) continue;
       const q = [P([x - wide / 2, y, 0]), P([x + wide / 2, y, 0]), P([x + wide / 2, y, tall]), P([x - wide / 2, y, tall])];
-      if (!inFront(...q)) continue;
-      g.fillStyle = vertical(g, q[2].y, q[0].y, [[0, '#141b22'], [1, '#0a0e12']]);
-      polygon(g, q);
+      g.fillStyle = vertical(g, Math.min(...front.map(p => p.y)), Math.max(...front.map(p => p.y)), [[0, '#141b22'], [1, '#0a0e12']]);
+      polygon(g, front);
       g.fill();
+      // Windows only where the whole tower is in front of the camera (none half behind it).
+      if (!q.every(p => cam.depth([x, y, 0]) > NEAR * 4)) continue;
       const cw2 = Math.abs(q[1].x - q[0].x) / wide;
       if (cw2 * 1.1 < 1.2) continue;
       for (let fz = 2; fz < tall - 1.5; fz += 3) for (let fx = -wide / 2 + 1.2; fx < wide / 2 - 1; fx += 2.4) {
@@ -713,21 +740,26 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const t = reduced ? 0 : now;
     light(g, () => {
       for (let k = 0; k < 3; k++) {
-        const top = [], bottom = [];
+        // The ribbon as a row of slices, each cut at the camera plane, filled as one shape: turning
+        // the camera never makes a ribbon vanish or jump.
+        const pts = [];
         for (let i = 0; i <= 48; i++) {
           const x = -900 + i * 37.5, base = 150 + 45 * k + 32 * Math.sin(i * .23 + t * .35 + k * 2.1), tall = 95 + 35 * Math.sin(i * .17 - t * .27 + k);
-          const a = P([x, at, base]), b = P([x, at, base + tall]);
-          if (a.depth < 1) continue;
-          bottom.push(a);
-          top.push(b);
+          pts.push([[x, at, base], [x, at, base + tall]]);
         }
-        if (bottom.length < 2) continue;
-        const y0 = Math.min(...top.map(p => p.y)), y1 = Math.max(...bottom.map(p => p.y));
-        const glow = g.createLinearGradient(0, y0, 0, y1);
+        const slices = [];
+        for (let i = 0; i < 48; i++) {
+          const q = clipped([pts[i][0], pts[i + 1][0], pts[i + 1][1], pts[i][1]]);
+          if (q.length >= 3) slices.push(q);
+        }
+        if (!slices.length) continue;
+        const ys = slices.flat().map(p => p.y), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const glow = g.createLinearGradient(0, y0, 0, y1 === y0 ? y0 + 1 : y1);
         glow.addColorStop(0, 'rgba(60, 220, 200, 0)'); glow.addColorStop(.55, `rgba(70, 235, 175, ${(.1 + .04 * k).toFixed(2)})`); glow.addColorStop(1, 'rgba(90, 255, 170, 0)');
         g.fillStyle = glow;
-        polygon(g, [...top, ...bottom.reverse()]);
-        g.fill();
+        g.beginPath();
+        for (const q of slices) { q.forEach((p, j) => (j ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); }
+        g.fill('nonzero');
       }
     });
   }
@@ -736,8 +768,11 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const dash = 4, shift = ((travel % dash) + dash) % dash;
     for (let y = Math.floor(back / dash) * dash + shift; y < 260; y += dash) strip(g, -.08, .08, y, y + 1.8, 'rgba(244, 236, 226, .55)', .02);
     // The stands at the end of the road, from the start of the round, under the northern lights.
-    if (dist !== null) { drawAurora(clock()); drawStands(dist); }
-    else drawAurora(clock(), 950);
+    // The northern lights over the hill and over the city are both always there, so swinging the
+    // camera round turns from one to the other without anything switching on or off.
+    drawAurora(clock(), 950);
+    drawAurora(clock(), -950);
+    if (dist !== null) drawStands(dist);
     // Street lamps both sides, moving past with the march.
     const gap = 16, lamps = [], lshift = ((travel % gap) + gap) % gap;
     for (let y = Math.floor(back / gap) * gap + lshift; y < 220; y += gap) {
@@ -766,12 +801,14 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
       });
     }
     // Strings of party lights across the road from each pair of lamps, sagging a little, moving past
-    // with the march (only in the waiting room): warm white, red and amber bulbs. Steady: every bulb
-    // keeps its colour (by its string, not by where it is), and strings fade in and out with distance.
+    // with the march: warm white, red and amber bulbs. Steady: every bulb keeps its colour (by its
+    // string, not by where it is), and strings fade in and out with distance. When the round starts
+    // they fade away over half a second (switching them off at once would flash).
     const bulbs = ['rgba(255, 244, 222, .95)', 'rgba(255, 70, 90, .95)', 'rgba(255, 190, 90, .95)'];
-    for (const y of mode === 'march' ? new Set(lamps.map(l => l[1])) : []) {
+    const party = mode === 'march' ? 1 : mode === 'start' ? 1 - smooth(clamp((clock() - startT) / .5, 0, 1)) : 0;
+    for (const y of party > 0 ? new Set(lamps.map(l => l[1])) : []) {
       const z = ground(y) + 4.55, reach = ROAD.half + .5, n = Math.round((y - travel) / gap);
-      const r = px(.32, [0, y, z]), fade = clamp((r - .8) / 1.2, 0, 1) * clamp((220 - y) / 60, 0, 1) * clamp((P([0, y, z]).depth - 3) / 6, 0, 1);
+      const r = px(.32, [0, y, z]), fade = party * clamp((r - .8) / 1.2, 0, 1) * clamp((220 - y) / 60, 0, 1) * clamp((cam.depth([0, y, z]) - 3) / 6, 0, 1);
       if (fade <= 0) continue;
       light(g, () => {
         g.globalAlpha = fade;
@@ -815,21 +852,23 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     for (let k = 0; k < stands.length; k++) {
       const x0 = standX(k);
       if (Math.abs(x0 - camX) > STAND.gap * 1.2) continue;
-      const y0 = -dist, sy = y0 + sc.y, at = (x, y, z) => P([x0 + x, y, z]);
-      const quadW = (pts, fill) => { if (!inFront(...pts)) return; g.fillStyle = fill; polygon(g, pts); g.fill(); };
+      const y0 = -dist, sy = y0 + sc.y, at = (x, y, z) => { const w = [x0 + x, y, z], p = P(w); p.w = w; return p; };
+      const quadW = (pts, fill) => { const q = clipped(pts.map(p => p.w)); if (q.length < 3) return; g.fillStyle = fill; polygon(g, q); g.fill(); };
       light(g, () => {
         const pool = [at(-sc.w / 2 - 1, sy + .2, .01), at(sc.w / 2 + 1, sy + .2, .01), at(sc.w / 2 + 3, y0 + 3, .01), at(-sc.w / 2 - 3, y0 + 3, .01)];
-        if (!inFront(...pool)) return;
+        const cut = clipped(pool.map(p => p.w));
+        if (cut.length < 3) return;
         g.fillStyle = 'rgba(126, 231, 255, .07)';
-        polygon(g, pool);
+        polygon(g, cut);
         g.fill();
       });
       for (const side of [-1, 1]) quadW([at(side * sc.w * .3 - .25, sy, 0), at(side * sc.w * .3 + .25, sy, 0), at(side * sc.w * .3 + .25, sy, sc.z + .2), at(side * sc.w * .3 - .25, sy, sc.z + .2)], '#141210');
       quadW([at(-sc.w / 2 - .35, sy - .05, sc.z - .3), at(sc.w / 2 + .35, sy - .05, sc.z - .3), at(sc.w / 2 + .35, sy - .05, sc.z + sc.h + .3), at(-sc.w / 2 - .35, sy - .05, sc.z + sc.h + .3)], '#050505');
       const face = [at(-sc.w / 2, sy, sc.z), at(sc.w / 2, sy, sc.z), at(sc.w / 2, sy, sc.z + sc.h), at(-sc.w / 2, sy, sc.z + sc.h)];
-      if (inFront(...face)) {
+      const faceCut = clipped(face.map(p => p.w));
+      if (faceCut.length >= 3) {
         g.fillStyle = vertical(g, face[2].y, face[0].y, [[0, '#123543'], [1, '#081a22']]);
-        polygon(g, face);
+        polygon(g, faceCut);
         g.fill();
       }
       // Speaker towers either side, a lighting truss over the top with its spots, an LED strip.
@@ -851,15 +890,17 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
           if (lamp.depth < .4) continue;
           g.drawImage(glow(), lamp.x - r, lamp.y - r, 2 * r, 2 * r);
           const cone = [at(lx - .15, sy, tz - .1), at(lx + .15, sy, tz - .1), at(lx * .35 + 1.4, y0 + 1.6, 0), at(lx * .35 - 1.4, y0 + 1.6, 0)];
-          if (!inFront(...cone)) continue;
+          const coneCut = clipped(cone.map(p => p.w));
+          if (coneCut.length < 3) continue;
           const beam = g.createLinearGradient(0, cone[0].y, 0, cone[2].y);
           beam.addColorStop(0, 'rgba(255, 236, 205, .1)'); beam.addColorStop(1, 'rgba(255, 236, 205, 0)');
           g.fillStyle = beam;
-          polygon(g, cone);
+          polygon(g, coneCut);
           g.fill();
         }
         const led = [at(-sc.w / 2 - .3, sy - .06, sc.z - .32), at(sc.w / 2 + .3, sy - .06, sc.z - .32), at(sc.w / 2 + .3, sy - .06, sc.z - .2), at(-sc.w / 2 - .3, sy - .06, sc.z - .2)];
-        if (inFront(...led)) { g.fillStyle = 'rgba(255, 60, 85, .75)'; polygon(g, led); g.fill(); }
+        const ledCut = clipped(led.map(p => p.w));
+        if (ledCut.length >= 3) { g.fillStyle = 'rgba(255, 60, 85, .75)'; polygon(g, ledCut); g.fill(); }
       });
       // Benches, the row nearest the screen first: each a step with a red seat along its top.
       STAND.rows.forEach(([ry, rz]) => {
@@ -1036,7 +1077,7 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     }
     // Beamed-out bots leave for good.
     for (const bot of [...bots.values()]) {
-      if (bot.leaveT && now >= bot.leaveT && (reduced || now - bot.leaveT > (bot.fade ? .35 : LEAVE))) { bot.tag?.remove(); bots.delete(bot.key); if (hovered === bot) hovered = null; }
+      if (bot.leaveT && now >= bot.leaveT && (reduced || now - bot.leaveT > (bot.fade ? FADE : LEAVE))) { bot.tag?.remove(); bots.delete(bot.key); if (hovered === bot) hovered = null; }
     }
     drawWorld(now, dist);
     // A few random hops keep the march alive.
