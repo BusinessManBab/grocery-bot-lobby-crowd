@@ -191,8 +191,23 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-crowd-tag.is-me strong { background: var(--red, #c8102e); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
 .lobby-crowd-tag.is-me::after { content: ''; width: 0; height: 0; margin-top: 2px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; order: 3; }
 .lobby-crowd-tag.is-me small { order: -1; }
+/* The three best-rated bots stand on the 1-2-3 podium with a medal tag and their rating. */
+.lobby-crowd-tag strong { display: flex; align-items: center; gap: 5px; }
+.lobby-crowd-tag strong span { overflow: hidden; text-overflow: ellipsis; }
+.lobby-crowd-medal { flex: none; display: grid; place-items: center; width: 17px; height: 17px; margin-left: -6px; border-radius: 50%; color: #3b2600; font-size: 11px; font-style: normal; font-weight: 900; line-height: 1; background: radial-gradient(circle at 35% 30%, #fff6c8, #f2c443 55%, #b9850f); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7), 0 0 10px rgba(255, 200, 80, .7); }
+.lobby-crowd-medal[hidden] { display: none; }
+.lobby-crowd-tag[data-rank="2"] .lobby-crowd-medal { color: #2b3038; background: radial-gradient(circle at 35% 30%, #ffffff, #c9d0d9 55%, #858f9c); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7), 0 0 8px rgba(220, 230, 255, .55); }
+.lobby-crowd-tag[data-rank="3"] .lobby-crowd-medal { color: #3a1e08; background: radial-gradient(circle at 35% 30%, #ffd9bd, #d08a55 55%, #8c532b); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7), 0 0 8px rgba(240, 160, 100, .55); }
+.lobby-crowd-tag.is-star strong { max-width: var(--podium-w, 11rem); background: rgba(23, 20, 18, .84); box-shadow: inset 0 0 0 1px rgba(255, 210, 110, .45); }
+.lobby-crowd-tag.is-star[data-rank="1"] strong { box-shadow: inset 0 0 0 1px rgba(255, 210, 110, .8), 0 0 14px rgba(255, 190, 70, .45); }
+.lobby-crowd-tag.is-star small { color: #ffe3a3; }
+.lobby-crowd-tag.is-me.is-star strong { background: var(--red, #c8102e); }
+.lobby-crowd-tag { transition: opacity .2s ease; }
+/* Bots handed back from the stadium are already standing: no arrival hop. */
+.lobby-lineup li.is-settled { animation: none; }
 .lobby-lineup.is-crowd li { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; animation: none; }
 @media (max-width: 720px) {
-  .lobby-crowd-tag strong { font-size: 10px; padding: 2px 7px; }
+  .lobby-crowd-tag strong { font-size: 10px; padding: 2px 7px; gap: 4px; }
+  .lobby-crowd-medal { width: 14px; height: 14px; margin-left: -4px; font-size: 9px; }
   .lobby-crowd-tag small { display: none; }
 }

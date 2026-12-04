@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Preview of the grocerybot.no ranked lobby with 10, 20, 50, 100 or 1000 players checked in.">
+<meta name="description" content="Preview of the grocerybot.no ranked lobby with 10, 11, 20, 50, 100 or 1000 players checked in.">
 <meta name="theme-color" content="#c8102e">
 <title>Lobby Crowd Preview</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="css/site-base.css">
 <link rel="stylesheet" href="css/garage.css">
-<link rel="stylesheet" href="css/match-lobby.css?v=5">
+<link rel="stylesheet" href="css/match-lobby.css?v=6">
 <style>
 /* Layout: the real grocerybot.no lobby stage under a red site band that holds the player-count switch. */
 :root {
@@ -51,7 +51,10 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .seg button[aria-pressed="true"] { background: #fff; color: var(--red-deep); }
 .seg button:hover:not([aria-pressed="true"]) { background: rgba(255, 255, 255, .16); }
 .join { border: 1.5px solid rgba(255, 255, 255, .7); }
-.join:hover { background: rgba(255, 255, 255, .16); }
+.join:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
+.join:disabled { opacity: .45; cursor: default; }
+.join.replay { background: #fff; color: var(--red-deep); border-color: #fff; }
+.join.replay:hover:not(:disabled) { background: rgba(255, 255, 255, .85); }
 .seg button:focus-visible, .join:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .lobby-page { --shell: min(1240px, calc(100% - 96px)); }
@@ -69,13 +72,16 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
     <div class="controls" role="group" aria-label="Players checked in">
       <span id="players-label">Players</span>
       <div class="seg" id="counts">
-        <button type="button" id="n-10" data-n="10" aria-pressed="false">10</button>
+        <button type="button" id="n-10" data-n="10" aria-pressed="true">10</button>
+        <button type="button" id="n-11" data-n="11" aria-pressed="false">11</button>
         <button type="button" id="n-20" data-n="20" aria-pressed="false">20</button>
-        <button type="button" id="n-50" data-n="50" aria-pressed="true">50</button>
+        <button type="button" id="n-50" data-n="50" aria-pressed="false">50</button>
         <button type="button" id="n-100" data-n="100" aria-pressed="false">100</button>
         <button type="button" id="n-1000" data-n="1000" aria-pressed="false">1000</button>
       </div>
       <button type="button" class="join" id="join">+1 checks in</button>
+      <button type="button" class="join" id="leave">&minus;1 leaves</button>
+      <button type="button" class="join replay" id="replay">Replay 10 &rarr; 11</button>
     </div>
   </div>
 </header>
@@ -98,19 +104,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
           <p id="match-date">Sunday 29 November 2026 at 19:00 CET</p>
         </header>
         <p id="match-status" role="status">Check-in is open. Start your bot before the scheduled start.</p>
-        <p id="match-count">50 bots checked in</p>
+        <p id="match-count">10 bots checked in</p>
         <div id="match-command">
           <p>Join from your bot folder.</p>
           <pre><code>grocerybot ranked</code></pre>
         </div>
-        <p class="preview-note">Preview with example players. Past 10 players a drone flies up and shows everyone in the stands. Hover a bot to see its name, click to poke it. Your bot wears the red tag.</p>
+        <p class="preview-note">Preview with example players and made-up ratings. When the 11th player checks in, the lineup hops up into the stands while a drone flies up. The three best-rated players stand on the 1-2-3 podium in the middle; the next best get gold star seats. Drop back to 10 and the drone lands and everyone hops back down. Hover a bot to see its name and rating, click to poke it. Your bot wears the red tag.</p>
       </div>
     </div>
   </section>
 </main>
 
 <script type="module">
-import { createLobbyStage } from './lobby-stage.js?v=5';
+import { createLobbyStage } from './lobby-stage.js?v=6';
 
 const section = document.getElementById('match-lobby');
 const stage = createLobbyStage(section);
@@ -125,9 +131,11 @@ const COLOURS = ['red', 'red', 'red', 'ink', 'leaf', 'milk', 'carrot', 'plum', '
 const EYES = ['dots', 'dots', 'happy', 'wink', 'visor', 'sleepy'];
 const FIRST = ['Aisle', 'Basket', 'Cart', 'Checkout', 'Dairy', 'Express', 'Freezer', 'Fresh', 'Lemon', 'Oat', 'Pantry', 'Produce', 'Shelf', 'Turbo', 'Bakery', 'Fjord', 'Brunost', 'Kanelbolle', 'Rapid', 'Night'];
 const LAST = ['Pilot', 'Runner', 'Picker', 'Express', 'Hauler', 'Bot', 'Courier', 'Scout', 'Wizard', 'Rocket', 'Sprinter', 'Boss', 'Buddy', 'Dasher', 'Stacker'];
+// Made-up ratings: most players between 950 and 1350, a few stars, about one in seven not rated yet.
+const ratingFor = () => (rand() < .15 ? null : Math.round(950 + 400 * rand() ** 1.6 + (rand() < .06 ? 150 + 250 * rand() : 0)));
 const people = Array.from({ length: 1001 }, (_, i) => i === 0
-  ? { id: 0, name: 'Your Grocery Bot', owner: 'You', me: true, look: { color: 'red', eyes: 'happy' } }
-  : { id: i, name: `${pick(FIRST)} ${pick(LAST)} ${i}`, owner: '', me: false, look: { color: pick(COLOURS), eyes: pick(EYES) } });
+  ? { id: 0, name: 'Your Grocery Bot', owner: 'You', me: true, rating: 1184, look: { color: 'red', eyes: 'happy' } }
+  : { id: i, name: `${pick(FIRST)} ${pick(LAST)} ${i}`, owner: '', me: false, rating: ratingFor(), look: { color: pick(COLOURS), eyes: pick(EYES) } });
 
 // Same markup as match-lobby.js renderRoster: the bot, the name and the owner line.
 const entries = [];
@@ -148,6 +156,7 @@ function setCount(n) {
     const node = document.createElement('li');
     node.append(bot, name, owner);
     node.classList.toggle('is-me', person.me);
+    node.dataset.rating = person.rating == null ? '' : String(person.rating);
     frag.append(node);
     entries.push({ node, bot });
   }
@@ -156,14 +165,26 @@ function setCount(n) {
   count.textContent = `${n} ${n === 1 ? 'bot' : 'bots'} checked in`;
   for (const button of document.querySelectorAll('#counts button')) button.setAttribute('aria-pressed', String(Number(button.dataset.n) === n));
   document.getElementById('join').disabled = n >= people.length;
+  document.getElementById('leave').disabled = n <= 1;
 }
 
+let replayTimer = 0;
+const set = n => { clearTimeout(replayTimer); setCount(n); };
 document.getElementById('counts').addEventListener('click', e => {
   const button = e.target.closest('button[data-n]');
-  if (button) setCount(Number(button.dataset.n));
+  if (button) set(Number(button.dataset.n));
 });
-document.getElementById('join').addEventListener('click', () => setCount(Math.min(people.length, entries.length + 1)));
-setCount(50);
+document.getElementById('join').addEventListener('click', () => set(Math.min(people.length, entries.length + 1)));
+document.getElementById('leave').addEventListener('click', () => set(Math.max(1, entries.length - 1)));
+// Ten in the lineup; a moment later the eleventh checks in. From a crowd, wait for the drone to land first.
+function replay() {
+  const wait = entries.length > 10 ? 3400 : 1400;
+  set(10);
+  replayTimer = setTimeout(() => setCount(11), wait);
+}
+document.getElementById('replay').addEventListener('click', replay);
+setCount(10);
+replayTimer = setTimeout(() => setCount(11), 1800);
 </script>
 </body>
 </html>
