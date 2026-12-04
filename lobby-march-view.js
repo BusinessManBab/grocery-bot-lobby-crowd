@@ -1,5 +1,5 @@
 import { COLORS } from './looks.js';
-import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=10';
+import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=11';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -171,15 +171,21 @@ export function createMarchView(scene, { meta, sprite, reduced = false }) {
     const src = sourceOf(shell), out = outlineOf(shape);
     const s = src ? src.scale : (B.baseRight[0] - B.baseLeft[0]) / shapeOf('bean').w; // render px per design unit
     const kx = (shell.naturalWidth || cw) / cw, ky = (shell.naturalHeight || ch) / ch;
-    if (src && out) {
-      const H = shape.body, rows = Math.ceil(H * r);
+    if (src && out && shape.name !== 'bean') {
+      // Re-cut at three times the size, each row sampled smoothly between the render's rows, then
+      // shrunk with smoothing: no steps or seams in the gloss.
+      const R3 = r * 3, big = bake(VW, VH, R3), bb = big.getContext('2d');
+      bb.imageSmoothingQuality = 'high';
+      const H = shape.body, rows = Math.ceil(H * R3);
       for (let j = 0; j < rows; j++) {
-        const yu = -H + (j + .5) / r, f = -yu / H;
-        const sr = Math.round(src.bottom - f * (src.bottom - src.top));
-        const ls = src.L[sr], rs = src.R[sr], [lt, rt] = out.at(yu);
-        if (!(ls >= 0) || !(rt > lt)) continue;
-        b.drawImage(shell, ls * kx, sr * ky, (rs - ls) * kx, ky, (lt - VX) * r, (yu - VY) * r - .5, (rt - lt) * r, 1.6);
+        const yu = -H + (j + .5) / R3, f = -yu / H;
+        const sy = src.bottom - f * (src.bottom - src.top), sr = Math.round(sy);
+        const ls = src.L[sr] - 1, rs = src.R[sr] + 1, [lt, rt] = out.at(yu);
+        if (!(ls >= -1) || !(rt > lt)) continue;
+        bb.drawImage(shell, ls * kx, (sy - .5) * ky, (rs - ls) * kx, ky, (lt - VX) * R3, j + (-H - VY) * R3, (rt - lt) * R3, 1.02);
       }
+      b.imageSmoothingQuality = 'high';
+      b.drawImage(big, 0, 0, c.width, c.height);
       b.save();
       b.globalCompositeOperation = 'destination-in';
       b.setTransform(r, 0, 0, r, -VX * r, -VY * r);

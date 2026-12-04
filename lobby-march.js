@@ -237,7 +237,7 @@ export function startAt(t) {
 // Inside the HQ: your bot sits in its chair in the bottom left of the region, seen from behind, and
 // the screens fill the band above it. `height` is the whole scene's height (the chair stands on its
 // bottom edge). `tall` is a bean's height in px; other shapes are as tall as their design.
-export const ROOM = { lead: 0.42, x: 0.15, band: [0.05, 0.62], back: 0.3, width: 0.7 };
+export const ROOM = { lead: 0.48, x: 0.15, band: [0.03, 0.76], back: 0.3, width: 0.7 };
 export function room(region, height) {
   const tall = ROOM.lead * region.height * BOT.me;
   return {

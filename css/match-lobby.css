@@ -248,3 +248,11 @@ body:has(.lobby-page) { background: #1d1724; }
 @media (prefers-reduced-motion: reduce) {
   .lobby-hq-screen, .lobby-hq-watch, .lobby-hq-arrow, .lobby-motion { transition: none; }
 }
+/* The screens up close: a soft glow, a light sweep, a live dot on games being played. */
+.lobby-hq-screen::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .07) 50%, transparent 60%) 0 0 / 250% 100%; animation: lobby-sweep 4s ease-in-out infinite; }
+.lobby-hq-screen::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 60px rgba(126, 231, 255, .14); }
+.lobby-hq-screen.is-mine::after { box-shadow: 0 0 80px rgba(255, 60, 80, .35); }
+.lobby-hq-screen:has(.lobby-hq-watch[href]:not(.is-off)) .lobby-hq-id::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #ff3b52; box-shadow: 0 0 8px #ff3b52; vertical-align: 1px; animation: lobby-live 1.6s ease-in-out infinite; }
+@keyframes lobby-sweep { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+@keyframes lobby-live { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .lobby-hq-screen::before, .lobby-hq-id::before { animation: none; } }

@@ -1,9 +1,9 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours, room } from './lobby-march.js?v=10';
-import { createMarchView } from './lobby-march-view.js?v=10';
-import { createHqScreens } from './lobby-hq.js?v=10';
+import { assignPlaces, honours, room } from './lobby-march.js?v=11';
+import { createMarchView } from './lobby-march-view.js?v=11';
+import { createHqScreens } from './lobby-hq.js?v=11';
 
 const ASSETS = 'static/hero/';
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);

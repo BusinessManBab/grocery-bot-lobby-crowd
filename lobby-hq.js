@@ -5,7 +5,7 @@
 // little (smaller, dimmer; nothing tilts). Your game starts in the middle, and `onMove` reports where
 // it is so your bot can keep looking at it.
 
-export const SHOWN = 3.5, GAP = 16;
+export const SHOWN = 3, GAP = 20;
 // A touchpad or wheel moves one game per WHEEL_STEP px of scrolling; the rest of that gesture (a
 // flick keeps sending scroll events for a while) is let go until it has been quiet for WHEEL_REST ms.
 export const WHEEL_STEP = 80, WHEEL_REST = 220, WHEEL_HOLD = 650;
