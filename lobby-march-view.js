@@ -1,5 +1,5 @@
 import { COLORS } from './looks.js';
-import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=9';
+import { BOT, DESIGN, HQ, LEAVE, PACE, RIFT, RIFT_ME, ROAD, ROOM, SPAWN, START, START_END, STEP, beamOut, clamp, ground, hqView, lerp, lerpView, marchView, noise, orbit, portal, room, shapeOf, slot, smooth, startAt, walk, world } from './lobby-march.js?v=10';
 
 // Draws the lobby (lobby-march.js): the world (sky, hills, the road and the HQ) on one canvas, the
 // bots and their portals on another above the HQ's game screens, so your bot sits in front of them.
@@ -39,7 +39,7 @@ function eyeSpec(kind, state) {
   return sides;
 }
 
-export function createMarchView(scene, { reduced = false } = {}) {
+export function createMarchView(scene, { meta, sprite, reduced = false }) {
   // The world under the game screens of the HQ (the stage puts those between), the bots over them.
   const layer = className => {
     const c = document.createElement('canvas');
@@ -55,85 +55,146 @@ export function createMarchView(scene, { reduced = false } = {}) {
   tagLayer.setAttribute('aria-hidden', 'true');
   tagLayer.hidden = true;
   scene.append(bg, fg, tagLayer);
-  const g = bg.getContext('2d');
+  let g = bg.getContext('2d');
   const ctx = fg.getContext('2d');
   const canvas = fg;
 
-  // --- Sprites: the game's own character design, in design units (lobby-march.js DESIGN) ----------
-  // Bodies (the shape the player picked, in their colour, with the basket; no face) come from
-  // public/static/grocery-bot.js, baked once per shape and colour at the size the biggest bot is
-  // drawn at. The face is drawn on top and animated: eyes 4.7 x 7 either side of the middle, as there.
+  // --- Sprites: the 3D render of the bot, in each player's own shape ------------------------------
+  // The render (static/hero: a lit, glossy body and its basket) is a bean. For every shape its body
+  // is re-cut row by row to that shape's outline in the game's design (GroceryBot.SHAPES, design
+  // units) and clipped to it, so the gloss and shading of the render stay and the silhouette is the
+  // one the player picked; the basket goes on top as it is. Baked once per shape and colour, front
+  // and back, at two sizes: one for the biggest bot on screen, a small one for the crowd far down the
+  // road. The face is drawn on top and animated: eyes 4.7 x 7 units either side of the middle.
+  const B = meta.bot, crop = B.crop, cw = crop[2] - crop[0], ch = crop[3] - crop[1];
+  const base = [B.base[0] - crop[0], B.base[1] - crop[1]];
   const [VX, VY, VW, VH] = DESIGN.view;
-  let res = 0; // canvas px per design unit
-  const svgs = new Map(), bodies = new Map(), backs = new Map(), faces = new Map();
-  function bake(w, h) {
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.ceil(w * res));
-    c.height = Math.max(1, Math.ceil(h * res));
-    return c;
-  }
-  function svg(shape, colour) {
-    const key = `${shape}|${colour}`;
-    let entry = svgs.get(key);
-    // A plain body only until the design script has loaded.
-    if (entry && (entry.img || !globalThis.GroceryBot?.markup)) return entry;
-    if (entry) { bodies.delete(key); backs.delete(key); }
-    entry = { img: null, ready: false };
-    svgs.set(key, entry);
-    const markup = globalThis.GroceryBot?.markup?.({ shape, color: colour, back: true });
-    if (markup) {
+  const images = new Map();
+  function image(url) {
+    let entry = images.get(url);
+    if (!entry) {
       const img = new Image();
       img.decoding = 'async';
-      img.onload = () => { entry.ready = true; bodies.delete(key); backs.delete(key); request(); };
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VX} ${VY} ${VW} ${VH}" width="${VW * 8}" height="${VH * 8}">${markup}</svg>`);
-      entry.img = img;
-    } else entry.ready = true; // No design script on the page: a plain body and basket.
-    return entry;
-  }
-  function body(shape, colour) {
-    const key = `${shape.name}|${colour}`;
-    let c = bodies.get(key);
-    if (c) return c;
-    const entry = svg(shape.name, colour);
-    if (!entry.ready) return null;
-    c = bake(VW, VH);
-    const b = c.getContext('2d');
-    if (entry.img) b.drawImage(entry.img, 0, 0, c.width, c.height);
-    else {
-      b.setTransform(res, 0, 0, res, -VX * res, -VY * res);
-      b.fillStyle = COLORS[colour] || colour;
-      b.beginPath();
-      b.roundRect(-shape.w / 2, -shape.body, shape.w, shape.body, Math.min(shape.w, shape.body) * .45);
-      b.fill();
-      b.fillStyle = '#fff';
-      b.beginPath();
-      b.moveTo(-DESIGN.basket, -shape.body - 5.6); b.lineTo(DESIGN.basket, -shape.body - 5.6); b.lineTo(6.6, -shape.body + .9); b.lineTo(-6.6, -shape.body + .9);
-      b.closePath();
-      b.fill();
+      entry = { img, ready: false };
+      img.onload = () => { entry.ready = true; sheets.clear(); request(); };
+      img.src = url;
+      images.set(url, entry);
     }
-    bodies.set(key, c);
+    return entry.ready ? entry.img : null;
+  }
+  for (const colour of Object.keys(COLORS)) image(sprite('body', colour));
+  image(sprite('basket'));
+  let res = 0; // canvas px per design unit of the big sprites
+  const lowRes = () => clamp(Math.round(res / 4 * 2) / 2, 1.5, res || 1.5);
+  const sheets = new Map(), faces = new Map();
+  function bake(w, h, r = res) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(w * r));
+    c.height = Math.max(1, Math.ceil(h * r));
     return c;
   }
-  // Your bot seen from behind: the same body mirrored (the light comes from the other side) with its
-  // lower half in shade.
-  function back(shape, colour) {
-    const key = `${shape.name}|${colour}`;
-    let c = backs.get(key);
+  // The render's outline: each row's left and right edge (crop px), read once from the pixels.
+  let source;
+  function sourceOf(img) {
+    if (source !== undefined) return source;
+    source = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0, cw, ch);
+      const data = x.getImageData(0, 0, cw, ch)?.data;
+      if (!data) return source;
+      const L = new Float32Array(ch).fill(-1), R = new Float32Array(ch).fill(-1);
+      let top = -1, bottom = -1, widest = 0;
+      for (let y = 0; y < ch; y++) {
+        for (let i = 0; i < cw; i++) if (data[(y * cw + i) * 4 + 3] > 110) { if (L[y] < 0) L[y] = i; R[y] = i + 1; }
+        if (L[y] >= 0) { if (top < 0) top = y; bottom = y; widest = Math.max(widest, R[y] - L[y]); }
+      }
+      if (top >= 0) source = { L, R, top, bottom, scale: widest / shapeOf('bean').w };
+    } catch { source = null; }
+    return source;
+  }
+  // A shape's outline from the game's design: its left and right edge (design units) at any height.
+  const outlines = new Map();
+  function outlineOf(shape) {
+    if (outlines.has(shape.name)) return outlines.get(shape.name);
+    let out = null;
+    const d = globalThis.GroceryBot?.SHAPES?.[shape.name]?.d;
+    if (d && typeof Path2D === 'function') {
+      try {
+        const S = 8, y0 = -(shape.body + 1), w = Math.ceil(VW * S), h = Math.ceil((shape.body + 1) * S);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const x = c.getContext('2d'), path = new Path2D(d);
+        x.setTransform(S, 0, 0, S, -VX * S, -y0 * S);
+        x.fill(path);
+        const data = x.getImageData(0, 0, w, h)?.data;
+        if (data) {
+          const L = new Float32Array(h).fill(NaN), R = new Float32Array(h).fill(NaN);
+          for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (data[(y * w + i) * 4 + 3] > 127) { if (Number.isNaN(L[y])) L[y] = i / S + VX; R[y] = (i + 1) / S + VX; }
+          out = { path, at: yu => { const r = Math.floor((yu - y0) * S); return [L[r], R[r]]; } };
+        }
+      } catch { out = null; }
+    }
+    outlines.set(shape.name, out);
+    return out;
+  }
+  // A bot's body in a shape and colour, front or back (mirrored: the light from the other side, its
+  // lower half in shade), as a canvas over DESIGN.view. `low` for the far crowd.
+  function sheet(shape, colour, back, low) {
+    const key = `${low ? 1 : 0}|${shape.name}|${colour}|${back ? 1 : 0}`;
+    let c = sheets.get(key);
     if (c) return c;
-    const front = body(shape, colour);
-    if (!front) return null;
-    c = bake(VW, VH);
+    const r = low ? lowRes() : res;
+    if (back) {
+      const front = sheet(shape, colour, false, low);
+      if (!front) return null;
+      c = bake(VW, VH, r);
+      const b = c.getContext('2d');
+      b.translate(c.width, 0);
+      b.scale(-1, 1);
+      b.drawImage(front, 0, 0, c.width, c.height);
+      b.setTransform(1, 0, 0, 1, 0, 0);
+      b.globalCompositeOperation = 'source-atop';
+      const shade = b.createLinearGradient(0, 0, 0, c.height);
+      shade.addColorStop(0, 'rgba(20, 12, 8, 0)'); shade.addColorStop(.55, 'rgba(20, 12, 8, .1)'); shade.addColorStop(1, 'rgba(20, 12, 8, .32)');
+      b.fillStyle = shade;
+      b.fillRect(0, 0, c.width, c.height);
+      sheets.set(key, c);
+      return c;
+    }
+    const shell = image(sprite('body', colour)), basket = image(sprite('basket'));
+    if (!shell || !basket) return null;
+    c = bake(VW, VH, r);
     const b = c.getContext('2d');
-    b.translate(c.width, 0);
-    b.scale(-1, 1);
-    b.drawImage(front, 0, 0, c.width, c.height);
-    b.setTransform(1, 0, 0, 1, 0, 0);
-    b.globalCompositeOperation = 'source-atop';
-    const shade = b.createLinearGradient(0, 0, 0, c.height);
-    shade.addColorStop(0, 'rgba(20, 8, 24, 0)'); shade.addColorStop(.55, 'rgba(20, 8, 24, .1)'); shade.addColorStop(1, 'rgba(20, 8, 24, .34)');
-    b.fillStyle = shade;
-    b.fillRect(0, 0, c.width, c.height);
-    backs.set(key, c);
+    const src = sourceOf(shell), out = outlineOf(shape);
+    const s = src ? src.scale : (B.baseRight[0] - B.baseLeft[0]) / shapeOf('bean').w; // render px per design unit
+    const kx = (shell.naturalWidth || cw) / cw, ky = (shell.naturalHeight || ch) / ch;
+    if (src && out) {
+      const H = shape.body, rows = Math.ceil(H * r);
+      for (let j = 0; j < rows; j++) {
+        const yu = -H + (j + .5) / r, f = -yu / H;
+        const sr = Math.round(src.bottom - f * (src.bottom - src.top));
+        const ls = src.L[sr], rs = src.R[sr], [lt, rt] = out.at(yu);
+        if (!(ls >= 0) || !(rt > lt)) continue;
+        b.drawImage(shell, ls * kx, sr * ky, (rs - ls) * kx, ky, (lt - VX) * r, (yu - VY) * r - .5, (rt - lt) * r, 1.6);
+      }
+      b.save();
+      b.globalCompositeOperation = 'destination-in';
+      b.setTransform(r, 0, 0, r, -VX * r, -VY * r);
+      b.fill(out.path);
+      b.restore();
+    } else {
+      // No outline to hand (the design script has not loaded): the render as it is.
+      b.setTransform(r / s, 0, 0, r / s, (-VX - base[0] / s) * r, (-VY - base[1] / s) * r);
+      b.drawImage(shell, 0, 0, cw, ch);
+    }
+    // The basket on top, resting on the body as it rests on the bean.
+    const top = src ? src.top : base[1] - shape.body * s;
+    b.setTransform(r / s, 0, 0, r / s, (-VX - base[0] / s) * r, (-VY - shape.body - top / s) * r);
+    b.drawImage(basket, 0, 0, cw, ch);
+    sheets.set(key, c);
     return c;
   }
   // Faces, around the eye line: eyes either side of the middle.
@@ -217,15 +278,19 @@ export function createMarchView(scene, { reduced = false } = {}) {
 
   let size = null, region = null;
   let mode = 'march', startT = 0; // 'march', 'start' (beam out, swing round, walk to the HQ) or 'hq'
-  let cam = null, camKey = '';
+  let cam = null;
   const bots = new Map();
   let order = [];
   let gazeX = null, look = 0; // HQ: where your game's screen is, and how far your bot has turned to it
   let pointer = null, gaze = null, hovered = null, pinned = null, pinnedUntil = 0;
   let raf = 0, lastDraw = 0, visible = true, dead = false, shown = false, hideTimer = 0;
   let interval = 1000 / FPS, hopClock = 0, travel = 0, lastHq = HQ.far, walkRate = 1, inside = null;
-  const t0 = performance.now();
-  const clock = () => (performance.now() - t0) / 1000;
+  let t0 = performance.now();
+  // Paused (the pause button): time stands still until it plays again.
+  let paused = false, pausedAt = 0;
+  const clock = () => ((paused ? pausedAt : performance.now()) - t0) / 1000;
+  // Bumped whenever the camera moves, so bots standing still keep their place on screen.
+  let camVersion = 0, camKey = '';
 
   function setSize(next) {
     size = next;
@@ -243,8 +308,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
     const want = clamp(Math.ceil(maxK * 1.15 * size.dpr * 2) / 2, 1, 40);
     if (want > res || want < res / 2) {
       res = want;
-      bodies.clear();
-      backs.clear();
+      sheets.clear();
       faces.clear();
     }
   }
@@ -338,7 +402,12 @@ export function createMarchView(scene, { reduced = false } = {}) {
       alpha *= b.alpha;
     }
     const size = bot.me ? BOT.me : 1;
-    const q = cam.project([p[0], p[1], p[2] + lift]);
+    let q;
+    if (lift || bot.from) q = cam.project([p[0], p[1], p[2] + lift]);
+    else {
+      if (bot.camVersion !== camVersion) { bot.q = cam.project(p); bot.camVersion = camVersion; }
+      q = bot.q;
+    }
     const K = cam.f * DESIGN.unit * size / q.depth; // px per design unit
     const tall = bot.shape.h * K;
     // Far bots fade into the evening haze rather than crowd the horizon.
@@ -424,14 +493,39 @@ export function createMarchView(scene, { reduced = false } = {}) {
   }
 
   // --- The world: sky, hills, the road and the HQ ---------------------------------------------------
+  // While the camera holds still (the waiting room) the sky, the hills, the road and the haze are
+  // drawn once and kept; every frame only adds what moves: the road markings, the lamps, the HQ.
+  let still = null, stillKey = '', glowSprite = null;
+  const roadFrom = () => Math.max(cam.loc[1] - 140, -HQ.far - 40);
   function drawWorld(now, hq) {
     const w = size.width, h = size.height;
+    const key = mode === 'march' ? `${bg.width}x${bg.height}|${Object.values(cam.view).map(v => v.toFixed(3)).join()}` : '';
+    if (!key || key !== stillKey) {
+      const real = g;
+      if (key) {
+        still ||= document.createElement('canvas');
+        if (still.width !== bg.width || still.height !== bg.height) { still.width = bg.width; still.height = bg.height; }
+        g = still.getContext('2d');
+      }
+      drawStill(w, h);
+      g = real;
+      stillKey = key;
+    }
+    if (key) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, bg.width, bg.height);
+      g.drawImage(still, 0, 0);
+    }
+    g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+    drawMoving(hq);
+  }
+  function drawStill(w, h) {
     g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     const ahead = [cam.target[0] - cam.loc[0], cam.target[1] - cam.loc[1]], len = Math.hypot(...ahead) || 1;
     const far = d => [cam.loc[0] + d[0] * 4000, cam.loc[1] + d[1] * 4000, cam.loc[2] + d[2] * 4000];
     const horizon = clamp(P(far([ahead[0] / len, ahead[1] / len, 0])).y, -h, 2 * h);
-    g.fillStyle = vertical(g, horizon - Math.max(h, 400), horizon, [[0, '#1d1031'], [.4, '#4a2346'], [.8, '#b4565a'], [1, '#f2a15e']]);
+    g.fillStyle = vertical(g, horizon - Math.max(h, 400), horizon, [[0, '#0b1220'], [.42, '#1f2f45'], [.8, '#a8574a'], [1, '#f2a15e']]);
     g.fillRect(0, 0, w, Math.max(0, horizon) + 2);
     // The sun has just set behind the HQ, down the road.
     const sun = P(far([0, -1, .02]));
@@ -454,7 +548,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
     }
     g.globalAlpha = 1;
     // Two ranges of hills all round, far away.
-    for (const [dist, colour, top, salt] of [[900, '#4f2142', 70, 5], [620, '#34142f', 45, 9]]) {
+    for (const [dist, colour, top, salt] of [[900, '#2b3546', 70, 5], [620, '#1a222e', 45, 9]]) {
       const pts = [];
       for (let i = 0; i <= 96; i++) {
         const az = i / 96 * TAU, z = top * (.35 + .65 * noise(i % 96, salt));
@@ -466,14 +560,20 @@ export function createMarchView(scene, { reduced = false } = {}) {
     }
     g.fillStyle = vertical(g, horizon - h * .06, horizon + 2, [[0, 'rgba(242, 161, 94, 0)'], [1, 'rgba(242, 161, 94, .22)']]);
     g.fillRect(0, horizon - h * .06, w, h * .06 + 2);
-    g.fillStyle = vertical(g, horizon, h, [[0, '#2b2131'], [1, '#3d3244']]);
+    g.fillStyle = vertical(g, horizon, h, [[0, '#221f1d'], [1, '#34302c']]);
     g.fillRect(0, Math.max(0, horizon), w, h);
     // The hill behind the march, then the road on it: verges, surface, edge lines, centre dashes.
-    const back = Math.max(cam.loc[1] - 140, -HQ.far - 40), end = 900;
-    strip(g, -90, 90, Math.max(0, back), end, '#2e2536');
-    strip(g, -ROAD.half - 1.2, ROAD.half + 1.2, back, end, '#352c3c', .005);
-    strip(g, -ROAD.half, ROAD.half, back, end, '#423a49', .01);
+    const back = roadFrom(), end = 900;
+    strip(g, -90, 90, Math.max(0, back), end, '#2a2622');
+    strip(g, -ROAD.half - 1.2, ROAD.half + 1.2, back, end, '#332e2a', .005);
+    strip(g, -ROAD.half, ROAD.half, back, end, '#403a36', .01);
     for (const side of [-1, 1]) strip(g, side * ROAD.half - .07, side * ROAD.half + .07, back, end, 'rgba(244, 236, 226, .45)', .015);
+    // Haze towards the horizon.
+    g.fillStyle = vertical(g, horizon - h * .2, horizon + h * .08, [[0, 'rgba(190, 120, 90, 0)'], [.7, 'rgba(200, 130, 95, .16)'], [1, 'rgba(200, 130, 95, 0)']]);
+    g.fillRect(0, horizon - h * .2, w, h * .28);
+  }
+  function drawMoving(hq) {
+    const back = roadFrom();
     const dash = 4, shift = ((travel % dash) + dash) % dash;
     for (let y = Math.floor(back / dash) * dash + shift; y < 260; y += dash) strip(g, -.08, .08, y, y + 1.8, 'rgba(244, 236, 226, .55)', .02);
     // The HQ at the end of the road, from the start of the round.
@@ -488,7 +588,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
     for (const [x, y] of lamps) {
       const z = ground(y), foot = P([x, y, z]), head = P([x, y, z + 4.6]);
       if (!inFront(foot, head)) continue;
-      g.strokeStyle = '#17121d';
+      g.strokeStyle = '#141210';
       g.lineWidth = Math.max(1, px(.16, [x, y, z]));
       g.beginPath(); g.moveTo(foot.x, foot.y); g.lineTo(head.x, head.y); g.stroke();
       const arm = P([x - Math.sign(x) * .9, y, z + 4.6]);
@@ -496,19 +596,26 @@ export function createMarchView(scene, { reduced = false } = {}) {
       const r = px(1.6, [x, y, z]);
       if (r < 1.5) continue;
       light(g, () => {
-        const glow = g.createRadialGradient(arm.x, arm.y, 0, arm.x, arm.y, Math.max(2, r));
-        glow.addColorStop(0, 'rgba(255, 226, 160, .55)'); glow.addColorStop(1, 'rgba(255, 226, 160, 0)');
-        g.fillStyle = glow;
-        g.fillRect(arm.x - r, arm.y - r, 2 * r, 2 * r);
+        g.drawImage(glow(), arm.x - r, arm.y - r, 2 * r, 2 * r);
         const pool = circle(x - Math.sign(x) * 1.4, y, z + .02, 2.4, 16);
         g.fillStyle = 'rgba(255, 214, 150, .07)';
         polygon(g, pool);
         g.fill();
       });
     }
-    // Haze towards the horizon.
-    g.fillStyle = vertical(g, horizon - h * .2, horizon + h * .08, [[0, 'rgba(120, 60, 90, 0)'], [.7, 'rgba(150, 80, 100, .18)'], [1, 'rgba(150, 80, 100, 0)']]);
-    g.fillRect(0, horizon - h * .2, w, h * .28);
+  }
+  // A lamp's glow, baked once.
+  function glow() {
+    if (glowSprite) return glowSprite;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const b = c.getContext('2d');
+    const grad = b.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255, 226, 160, .55)'); grad.addColorStop(1, 'rgba(255, 226, 160, 0)');
+    b.fillStyle = grad;
+    b.fillRect(0, 0, 64, 64);
+    glowSprite = c;
+    return c;
   }
   function fillRange(pts, colour, h) {
     g.fillStyle = colour;
@@ -527,7 +634,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
     const q = (x0, z0, x1, z1) => [P([x0, y, z0]), P([x1, y, z0]), P([x1, y, z1]), P([x0, y, z1])];
     const face = q(-W, 0, W, T);
     if (!inFront(...face)) return;
-    g.fillStyle = vertical(g, face[3].y, face[0].y, [[0, '#2c2338'], [1, '#17111c']]);
+    g.fillStyle = vertical(g, face[3].y, face[0].y, [[0, '#2a2522'], [1, '#151210']]);
     polygon(g, face);
     g.fill();
     g.fillStyle = '#c8102e';
@@ -537,12 +644,12 @@ export function createMarchView(scene, { reduced = false } = {}) {
       const x = -W + 1.4 + col * 2.4, z = 1 + row * 1.25;
       if (Math.abs(x) < 4) continue;
       const on = noise(row * 31 + col, 12) > .35;
-      g.fillStyle = on ? 'rgba(255, 207, 122, .75)' : '#3a3046';
+      g.fillStyle = on ? 'rgba(255, 207, 122, .75)' : '#35302c';
       polygon(g, q(x, z, x + 1.3, z + .75));
       g.fill();
     }
     // The screen wall over the entrance.
-    g.fillStyle = '#0f0b14';
+    g.fillStyle = '#0c0a09';
     polygon(g, q(-W + 1, HQ.wall[0], W - 1, HQ.wall[1]));
     g.fill();
     g.strokeStyle = 'rgba(126, 231, 255, .25)';
@@ -579,10 +686,10 @@ export function createMarchView(scene, { reduced = false } = {}) {
   function drawRoom() {
     const w = size.width, h = size.height, { band } = room(region, h);
     g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    g.fillStyle = vertical(g, 0, h, [[0, '#120c1a'], [.55, '#1c1327'], [1, '#0d0912']]);
+    g.fillStyle = vertical(g, 0, h, [[0, '#110f0e'], [.55, '#1a1715'], [1, '#0c0b0a']]);
     g.fillRect(0, 0, w, h);
     const vx = band.left + band.width / 2, vy = band.top + (band.bottom - band.top) * .55, floor = band.bottom + (h - band.bottom) * .12;
-    g.fillStyle = vertical(g, floor, h, [[0, '#2a1630'], [1, '#43172a']]);
+    g.fillStyle = vertical(g, floor, h, [[0, '#2a1b17'], [1, '#3a1d19']]);
     g.fillRect(0, floor, w, h - floor);
     // Carpet seams running back to the screens.
     g.strokeStyle = 'rgba(255, 255, 255, .05)';
@@ -598,13 +705,13 @@ export function createMarchView(scene, { reduced = false } = {}) {
       g.fillRect(vx - half, y, 2 * half, Math.max(1.5, 6 * (1 - t)));
     }
     // The screen wall, and its glow on the room.
-    g.fillStyle = '#07050b';
+    g.fillStyle = '#080706';
     g.fillRect(band.left - 18, band.top - 12, band.width + 36, band.bottom - band.top + 24);
     g.strokeStyle = 'rgba(126, 231, 255, .22)';
     g.strokeRect(band.left - 18, band.top - 12, band.width + 36, band.bottom - band.top + 24);
     light(g, () => {
       const glow = g.createRadialGradient(vx, band.bottom, 0, vx, band.bottom, Math.max(w, h) * .7);
-      glow.addColorStop(0, 'rgba(90, 150, 255, .16)'); glow.addColorStop(1, 'rgba(90, 150, 255, 0)');
+      glow.addColorStop(0, 'rgba(120, 200, 230, .12)'); glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
       g.fillStyle = glow;
       g.fillRect(0, 0, w, h);
     });
@@ -642,7 +749,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
     ctx.globalAlpha = 1;
     for (const side of [-1, 1]) {
       const ax = cx + side * W * .62;
-      ctx.fillStyle = '#2a2230';
+      ctx.fillStyle = '#2a2523';
       ctx.beginPath();
       ctx.roundRect(ax - W * .08, cy - back * 1.05, W * .16, back * 1.4, W * .06);
       ctx.fill();
@@ -683,7 +790,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
         const wide = .5 * port.beam;
         const a = P([x - wide, y, z]), b = P([x + wide, y, z]), c = P([x + wide * .6, y, top]), d = P([x - wide * .6, y, top]);
         const beam = ctx.createLinearGradient(0, d.y, 0, a.y);
-        beam.addColorStop(0, `rgba(150, 120, 255, ${(.15 * port.beam).toFixed(3)})`); beam.addColorStop(1, `rgba(170, 240, 255, ${(.6 * port.beam).toFixed(3)})`);
+        beam.addColorStop(0, `rgba(130, 220, 255, ${(.15 * port.beam).toFixed(3)})`); beam.addColorStop(1, `rgba(170, 240, 255, ${(.6 * port.beam).toFixed(3)})`);
         ctx.fillStyle = beam;
         polygon(ctx, [a, b, c, d]);
         ctx.fill();
@@ -691,7 +798,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
       if (port.rift > 0) {
         const c = P([x, y, top]), rr = r * port.rift, R = px(rr * 1.7, [x, y, top]);
         const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, Math.max(1, R));
-        glow.addColorStop(0, 'rgba(140, 110, 255, .45)'); glow.addColorStop(1, 'rgba(110, 220, 255, 0)');
+        glow.addColorStop(0, 'rgba(120, 230, 255, .42)'); glow.addColorStop(1, 'rgba(110, 220, 255, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(c.x - R, c.y - R, 2 * R, 2 * R);
       }
@@ -700,7 +807,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
       const rr = r * port.rift, disc = circle(x, y, top, rr);
       const c = P([x, y, top]), R = px(rr, [x, y, top]);
       const fill = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, Math.max(1, R));
-      fill.addColorStop(0, '#12052a'); fill.addColorStop(.6, '#3b1a86'); fill.addColorStop(1, '#8a5cff');
+      fill.addColorStop(0, '#04141a'); fill.addColorStop(.6, '#0e5a66'); fill.addColorStop(1, '#5fe0f0');
       ctx.fillStyle = fill;
       polygon(ctx, disc);
       ctx.fill();
@@ -729,11 +836,13 @@ export function createMarchView(scene, { reduced = false } = {}) {
     ctx.setTransform(cos * a * d, sin * a * d, -sin * e * d, cos * e * d, p.x * d, (p.y - p.lift) * d);
   }
   function drawFront(bot, p, alpha, now, d) {
-    const look = bot.entry.look, sheet = body(bot.shape, look.color);
-    if (!sheet) return false;
+    const look = bot.entry.look, low = p.K * d < lowRes() * 1.4, body = sheet(bot.shape, look.color, false, low);
+    if (!body) return false;
     ctx.globalAlpha = alpha;
     place(p, d);
-    ctx.drawImage(sheet, VX, VY, VW, VH);
+    ctx.drawImage(body, VX, VY, VW, VH);
+    // A face only where it is big enough to see.
+    if (bot.shape.h * p.K < 14) return true;
     const f = faceSprite(look.eyes, lightColour(look.color), state(bot, now));
     let gx = 0, gy = 0;
     if (gaze) {
@@ -748,11 +857,11 @@ export function createMarchView(scene, { reduced = false } = {}) {
   }
   // Your bot from behind.
   function drawBack(bot, p, alpha, d) {
-    const sheet = back(bot.shape, bot.entry.look.color);
-    if (!sheet) return false;
+    const body = sheet(bot.shape, bot.entry.look.color, true, p.K * d < lowRes() * 1.4);
+    if (!body) return false;
     ctx.globalAlpha = alpha;
     place(p, d);
-    ctx.drawImage(sheet, VX, VY, VW, VH);
+    ctx.drawImage(body, VX, VY, VW, VH);
     return true;
   }
   // Its head turned `look` (-1 left .. 1 right) towards your game: one eye peeks round that side.
@@ -771,9 +880,10 @@ export function createMarchView(scene, { reduced = false } = {}) {
   function draw(stamp) {
     raf = 0;
     if (dead || !size || !region) return;
+    if (paused) stamp = pausedAt;
     const now = (stamp - t0) / 1000;
     const busy = mode === 'start' || [...bots.values()].some(bot => bot.spawnT !== null || bot.leaveT || bot.from);
-    if (!reduced && !busy && stamp - lastDraw < interval - 2) { request(); return; }
+    if (!reduced && !paused && !busy && stamp - lastDraw < interval - 2) { request(); return; }
     const dt = lastDraw ? Math.min(.1, (stamp - lastDraw) / 1000) : 0;
     lastDraw = stamp;
     const started = performance.now();
@@ -801,6 +911,8 @@ export function createMarchView(scene, { reduced = false } = {}) {
     for (const bot of [...bots.values()]) {
       if (bot.leaveT && now >= bot.leaveT && (reduced || now - bot.leaveT > LEAVE)) { bot.tag?.remove(); bots.delete(bot.key); if (hovered === bot) hovered = null; }
     }
+    const key = `${size.width}x${size.height}|${Object.values(cam.view).join()}`;
+    if (key !== camKey) { camKey = key; camVersion++; }
     if (inside) drawRoom(); else drawWorld(now, hq);
     // A few random hops keep the march alive.
     const list = [...bots.values()];
@@ -837,7 +949,7 @@ export function createMarchView(scene, { reduced = false } = {}) {
       ctx.setTransform(d, 0, 0, d, 0, 0);
       if (p.port) drawPortal(p, p.port, bot.me, now);
       if (p.alpha <= .01) continue;
-      if (!p.seat) {
+      if (!p.seat && bot.shape.w * p.K >= 10) {
         const s = p.air ? cam.project(p.world) : p;
         const k = p.air ? cam.f * DESIGN.unit * (bot.me ? BOT.me : 1) / s.depth : p.K, w = bot.shape.w * 1.25;
         ctx.globalAlpha = .55 * p.alpha * (1 - clamp(p.air / 3, 0, .8));
@@ -868,11 +980,12 @@ export function createMarchView(scene, { reduced = false } = {}) {
     placeTags(poses);
     const cost = performance.now() - started;
     interval = cost > 12 ? 1000 / 20 : cost > 7 ? 1000 / 30 : cost < 4 ? 1000 / FPS : interval;
-    if (!reduced || busy || loading) request();
+    if (!paused && (!reduced || busy || loading)) request();
   }
 
   function request() {
     if (raf || dead || !visible || document.hidden || !shown) return;
+    // Paused: one frame to redraw what changed (a resize, a join), with time standing still.
     raf = requestAnimationFrame(draw);
   }
 
@@ -990,6 +1103,14 @@ export function createMarchView(scene, { reduced = false } = {}) {
     get mode() { return mode; },
     // Screen x (scene px) of your game's screen, which your bot turns to; null to look straight ahead.
     setGaze(x) { gazeX = x; request(); },
+    // Stop and start every animation (the pause button); paused, time stands still.
+    setPaused(on) {
+      if (on === paused) return;
+      if (on) { pausedAt = performance.now(); paused = true; }
+      else { t0 += performance.now() - pausedAt; paused = false; lastDraw = 0; }
+      request();
+    },
+    get paused() { return paused; },
     show(on) {
       if (on === shown) return;
       shown = on;

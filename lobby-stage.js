@@ -1,9 +1,9 @@
 import { cleanLook } from './looks.js';
 import { createGarageBot } from './garage-bot.js';
 import META from './hero-meta.js';
-import { assignPlaces, honours, room } from './lobby-march.js?v=9';
-import { createMarchView } from './lobby-march-view.js?v=9';
-import { createHqScreens } from './lobby-hq.js?v=9';
+import { assignPlaces, honours, room } from './lobby-march.js?v=10';
+import { createMarchView } from './lobby-march-view.js?v=10';
+import { createHqScreens } from './lobby-hq.js?v=10';
 
 const ASSETS = 'static/hero/';
 const sprite = (layer, colour) => (layer === 'body' ? `${ASSETS}bot-body-${colour}.webp` : `${ASSETS}bot-${layer}.webp`);
@@ -23,6 +23,18 @@ export function createLobbyStage(section) {
   const B = META.bot;
   const view = scene ? createMarchView(scene, { meta: META, sprite, reduced }) : null;
   const screens = scene ? createHqScreens(scene, { reduced, onMove: x => view.setGaze(x) }) : null;
+  // The scene never stops moving on its own: a button stops and starts it (not needed without motion).
+  const pause = scene && !reduced ? Object.assign(document.createElement('button'), { type: 'button', className: 'lobby-motion' }) : null;
+  if (pause) {
+    const sync = () => {
+      pause.setAttribute('aria-pressed', String(view.paused));
+      pause.setAttribute('aria-label', view.paused ? 'Play the animation' : 'Pause the animation');
+      pause.dataset.state = view.paused ? 'paused' : 'playing';
+    };
+    pause.addEventListener('click', () => { view.setPaused(!view.paused); sync(); });
+    sync();
+    scene.append(pause);
+  }
   let places = new Map(); // roster item -> place in the march, kept while it stays
   let match = null; // { status, games: [{ code, map, status, href }], mine, me: { look, name } }
   let marched = false; // the waiting room has been on screen (else the round starts with the walk)
@@ -49,6 +61,8 @@ export function createLobbyStage(section) {
     view.show(true);
     const playing = Boolean(match && ['running', 'finished'].includes(match.status) && match.games.length);
     scene.classList.toggle('is-hq', playing);
+    // Inside the HQ the lobby copy steps aside: the screens and your bot have the picture.
+    section.classList.toggle('is-hq', playing);
     if (playing) {
       if (view.mode === 'march') view.start({ direct: !marched });
       // Only your bot stays (it keeps the key it had in the waiting room).

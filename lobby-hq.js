@@ -1,8 +1,9 @@
 // The game screens inside the HQ once the round has started: one per game, with its map, a link to
 // watch it and its id. They are big (about SHOWN across) and go round in a loop: the arrows either
 // side, a touchpad or scroll wheel, a swipe or the arrow keys move one game at a time, and past the
-// last game comes the first again, round to your game. Your game starts in the middle, and `onMove`
-// reports where it is so your bot can keep looking at it.
+// last game comes the first again, round to your game. Screens away from the middle step back a
+// little (smaller, dimmer; nothing tilts). Your game starts in the middle, and `onMove` reports where
+// it is so your bot can keep looking at it.
 
 export const SHOWN = 3.5, GAP = 16;
 // A touchpad or wheel moves one game per WHEEL_STEP px of scrolling; the rest of that gesture (a
@@ -144,9 +145,9 @@ export function createHqScreens(scene, { reduced = false, onMove = () => {} } = 
       c.node.style.visibility = seen ? '' : 'hidden';
       c.node.style.zIndex = String(10 - Math.round(a));
       const x = mid + d * stepPx() - card.w / 2;
-      const turn = reduced ? 0 : clamp(-d * 9, -18, 18), scale = 1 - Math.min(a, 3) * .03;
-      c.node.style.transform = `translate3d(${x.toFixed(1)}px, -50%, 0) perspective(1400px) rotateY(${turn.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-      c.node.style.opacity = (1 - Math.min(a, 4) * .1).toFixed(3);
+      const scale = 1 - Math.min(a, 3) * .04;
+      c.node.style.transform = `translate3d(${x.toFixed(1)}px, -50%, 0) scale(${scale.toFixed(3)})`;
+      c.node.style.opacity = (1 - Math.min(a, 4) * .14).toFixed(3);
       if (c.code === mine) yours = left + mid + d * stepPx();
     });
     prev.disabled = next.disabled = n < 2;
