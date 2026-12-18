@@ -212,11 +212,6 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-march-tag.is-me strong { background: var(--red, #c8102e); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
 .lobby-march-tag.is-me::after { content: ''; width: 0; height: 0; margin-top: 2px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; order: 3; }
 .lobby-march-tag.is-me small { order: -1; }
-:root[data-theme="classic"] .lobby-scene:not(.is-hq) .lobby-march-tag.is-me:not(.is-peek)::after {
-  order: -1;
-  transform: rotate(180deg);
-}
-:root[data-theme="classic"] .lobby-march-tag.is-me:not(.is-peek) small { display: none; }
 /* The three best-rated bots stand on the 1-2-3 podium with a medal tag and their rating. */
 .lobby-march-tag strong { display: flex; align-items: center; gap: 5px; }
 .lobby-march-tag strong span { overflow: hidden; text-overflow: ellipsis; }
@@ -248,30 +243,35 @@ body:has(.lobby-page) { background: #1d1724; }
   .lobby-march-tag:not(.is-peek) small { display: none; }
 }
 
-/* The stands (lobby-stands.js): arrows at the top to go from stand to stand, and on each stand's big
-   screen its game. One control system: soft radius, pill buttons, a lift on hover, a press on click,
-   a visible focus ring, 44px targets. */
-.lobby-stands-nav { position: absolute; top: clamp(6px, 2%, 16px); left: 50%; z-index: 5; display: flex; align-items: center; gap: 10px; transform: translateX(-50%); opacity: var(--hq-screens, 1); transition: opacity .3s ease; }
+/* The arrows flank the TV. When the frame fills the phone, let the
+   buttons straddle its edges, keeping the whole tap target on screen. */
+.lobby-stands-nav { position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  --arrow-inset: max(8px, 50% - var(--tv-half, 45%) - 74px); opacity: var(--hq-screens, 1); }
 .lobby-stands-nav[hidden] { display: none; }
-.lobby-scene:not(.is-arrived) .lobby-stands-nav { pointer-events: none; }
-.lobby-stands-label { display: flex; flex-direction: column; align-items: center; min-width: 200px; padding: 6px 18px; border-radius: 999px; background: rgba(20, 18, 16, .82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); color: #fff; text-align: center; }
+.lobby-stands-label { position: absolute; left: 50%; top: clamp(6px, 2%, 16px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; min-width: 200px; padding: 6px 18px; border-radius: 999px; background: rgba(20, 18, 16, .82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); color: #fff; text-align: center; }
 .lobby-stands-label strong { font-size: 16px; font-weight: 900; line-height: 1.2; }
 .lobby-stands-label small { color: rgba(255, 255, 255, .7); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .lobby-stands-nav.is-mine .lobby-stands-label { box-shadow: inset 0 0 0 2px #e8253f; }
 .lobby-stands-nav.is-mine .lobby-stands-label small { color: #ff8a98; }
-.lobby-stands-arrow { position: relative; }
-.lobby-stands-arrow:disabled { opacity: .3; cursor: default; }
+.lobby-stands-nav .lobby-stands-arrow { top: var(--tv-middle, 40%); transform: translateY(-50%); width: 48px; height: 48px;
+  background: #21172de8; box-shadow: 0 3px 10px #1b122d48, inset 0 0 0 2px #ffffff78; }
+.lobby-stands-nav .lobby-stands-arrow:first-child { left: var(--arrow-inset); }
+.lobby-stands-nav .lobby-stands-arrow:last-child { right: var(--arrow-inset); }
+.lobby-stands-nav .lobby-stands-arrow::before { content: ''; width: 11px; height: 11px; border: solid currentColor; border-width: 0 3px 3px 0;
+  border-radius: 1px; transform: translateX(-2px) rotate(-45deg); }
+.lobby-stands-nav .lobby-stands-arrow:first-child::before { transform: translateX(2px) rotate(135deg); }
+.lobby-stands-nav .lobby-stands-arrow:disabled { display: none; }
+.lobby-scene.is-arrived .lobby-stands-arrow { pointer-events: auto; }
+.lobby-stands-nav .lobby-stands-arrow:hover:not(:disabled) { background: #bc0e29; }
 .lobby-screens { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; opacity: var(--hq-screens, 1); }
 .lobby-screens[hidden] { display: none; }
 /* The title lives in the navigator. Leave the centre of the projection clear. */
 .lobby-screen { position: absolute; left: 0; top: 0; isolation: isolate; transform-origin: 0 0;
   display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; box-sizing: border-box;
   padding: clamp(8px, calc(var(--sw, 600px) * .018), 18px); border-radius: clamp(3px, calc(var(--sw, 600px) * .009), 12px);
-  overflow: hidden; color: #fff; pointer-events: auto; background: var(--art, none) center 31% / cover no-repeat #242136;
+  overflow: hidden; color: #fff; pointer-events: auto; background: var(--art, none) center / cover no-repeat #242136;
   box-shadow: 0 0 24px #fff1c02b; }
-@media (max-aspect-ratio: 9/10) {
-  .lobby-screen { background-image: var(--portrait-art, var(--art, none)); }
-}
+.lobby-screen.is-portrait { background-image: var(--portrait-art, var(--art, none)); }
 .lobby-screen[hidden], .lobby-screen-live[hidden] { display: none; }
 .lobby-screen-picture { position: absolute; inset: 0; z-index: -1; display: none; width: 100%; height: 100%; object-fit: cover; }
 .lobby-screen.has-start .lobby-screen-picture { display: block; }
@@ -293,8 +293,8 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-screen-watch:not([href]) { background: rgba(8, 8, 8, .55); color: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 @keyframes lobby-live { 50% { opacity: .3; } }
 @media (max-width: 720px) {
-  .lobby-stands-nav { top: 8px; gap: 6px; width: max-content; max-width: 96%; }
-  .lobby-stands-label { min-width: 0; padding: 4px 12px; }
+  .lobby-stands-nav .lobby-stands-arrow { width: 44px; height: 44px; }
+  .lobby-stands-label { top: 8px; min-width: 0; padding: 4px 12px; white-space: nowrap; }
   .lobby-stands-label strong { font-size: 13px; }
   .lobby-screen-live { min-height: 34px; padding: 0 10px; font-size: 11px; }
   .lobby-screen-watch { min-height: 36px; padding: 0 .8rem; font-size: 12px; }
@@ -311,8 +311,10 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-motion[data-state="paused"]::before { width: 0; height: 0; border-style: solid; border-width: 8px 0 8px 13px; border-color: transparent transparent transparent #fff; margin-left: 4px; }
 /* Inside the HQ the lobby copy and the games panel step aside: the screens show the games. */
 .match-lobby.is-hq .match-body { display: none; }
-.match-lobby.is-hq .lobby-copy { opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
-.match-lobby.is-hq .lobby-scene::after { opacity: 0; transition: opacity .4s ease; }
+.match-lobby.is-hq .lobby-copy { opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility 0s .18s; }
+.match-lobby.is-hq .lobby-scene::after { opacity: 0; transition: opacity .18s ease; }
+.match-lobby:has(.lobby-scene.is-arrived) .lobby-copy,
+.match-lobby .lobby-scene.is-arrived::after { transition: none; }
 @media (max-width: 720px) {
   .match-lobby.is-hq .lobby-copy { display: none; }
   .lobby-motion { right: 10px; bottom: 10px; }
@@ -321,8 +323,6 @@ body:has(.lobby-page) { background: #1d1724; }
   .lobby-screen-watch, .lobby-stands-arrow, .lobby-motion { transition: none; }
 }
 
-/* The stand arrows sit in the top bar, beside its label. */
-.lobby-stands-arrow { position: relative; }
 
 /* Lobby chat: a dark panel at the bottom left. Avoid blurring the moving canvas behind it.
    It fills the empty space left of the copy, so it grows with wider and taller screens (300-640px wide).
