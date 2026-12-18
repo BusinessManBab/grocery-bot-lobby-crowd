@@ -197,9 +197,11 @@ body:has(.lobby-page) { background: #1d1724; }
   .lobby-copy { padding: .5rem 1.25rem 1.75rem; max-width: none; }
 }
 
-/* The march: your bot in front, everyone else marching behind; the HQ with a screen per game once the round starts. */
+/* A stationary lineup until the team leaves for the screens. */
 .gbot-slot { display: contents; }
 .lobby-march { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.lobby-sleigh { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.lobby-sleigh[hidden] { display: none; }
 .lobby-march-fg { z-index: 3; }
 .lobby-scene.is-hq .lobby-march-fg { pointer-events: none; }
 .lobby-march[hidden], .lobby-march-tags[hidden] { display: none; }
@@ -323,6 +325,75 @@ body:has(.lobby-page) { background: #1d1724; }
   .lobby-screen-watch, .lobby-stands-arrow, .lobby-motion { transition: none; }
 }
 
+
+/* One tray for public reactions. Leave the middle of the road clear on phones. */
+.lobby-emotes {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 6;
+  display: flex;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 23px;
+  border: 1px solid #fffc;
+  background: linear-gradient(150deg, #37304cf5, #1e1a2df5);
+  box-shadow: 0 6px 20px #0c072445, inset 0 1px 0 #ffffff29;
+}
+.lobby-emotes[hidden], .is-hq .lobby-emotes { display: none; }
+.lobby-emotes button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  border: 0;
+  border-radius: 17px;
+  padding: 4px 0 6px;
+  min-height: 58px;
+  width: 62px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  font: 800 12px/1.1 Mulish, sans-serif;
+}
+.lobby-emotes button:hover { background: #ffffff17; }
+.lobby-emotes button:focus-visible { outline: 2px solid white; outline-offset: -1px; }
+.lobby-emotes button.is-sent { background: var(--red, #c8102e); }
+.lobby-emotes button[aria-disabled]:not(.is-sent), .lobby-emotes button:disabled { opacity: .55; cursor: default; }
+.lobby-emotes svg { overflow: visible; filter: drop-shadow(0 2px 1px #160d2966); }
+.lobby-emote-status:not(:empty) {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  padding: 6px 12px;
+  background: #211c34;
+  color: white;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 20px;
+}
+.lobby-scene:not(.is-hq):has(.lobby-emotes:not([hidden])) .lobby-motion {
+  right: calc(max(20px, env(safe-area-inset-right)) + 215px);
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 13px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lobby-emotes svg { transition: transform .16s ease; }
+  .lobby-emotes button:hover:not([aria-disabled]) svg { transform: translateY(-2px) scale(1.08); }
+  .lobby-emotes .is-sent svg { animation: lobby-send .42s ease-out; }
+  @keyframes lobby-send { 42% { transform: translateY(-7px) rotate(-9deg) scale(1.14); } }
+}
+@media (max-width: 1080px) {
+  .lobby-emotes { right: 12px; bottom: 10px; border-radius: 20px; padding: 4px; }
+  .lobby-emotes button { width: 54px; min-height: 50px; padding: 2px 0 4px; font-size: 11px; }
+  .lobby-emotes svg { width: 28px; height: 28px; }
+  .lobby-scene:not(.is-hq):has(.lobby-emotes:not([hidden])) .lobby-motion { right: 200px; bottom: 18px; }
+}
+@media (max-width: 720px) {
+  .lobby-page .lobby-scene:has(.lobby-emotes:not([hidden])) { min-height: clamp(276px, 44svh, 344px); }
+  .lobby-scene:not(.is-hq):has(.lobby-emotes:not([hidden])) .lobby-motion { left: 12px; right: auto; }
+}
 
 /* Lobby chat: a dark panel at the bottom left. Avoid blurring the moving canvas behind it.
    It fills the empty space left of the copy, so it grows with wider and taller screens (300-640px wide).
