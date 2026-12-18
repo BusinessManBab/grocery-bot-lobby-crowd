@@ -116,8 +116,8 @@
 
 .match-lobby.is-stage { border: 0; background: #1d1724; color: #fff; isolation: isolate; }
 .lobby-stage { position: relative; min-height: clamp(440px, 46vw, 600px); display: flex; align-items: center; }
-.lobby-scene { position: absolute; inset: 0; overflow: hidden; }
-.lobby-scene::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(22, 15, 30, .94), rgba(29, 23, 36, .78) 23%, transparent 53%), linear-gradient(0deg, rgba(29, 23, 36, .52), transparent 25%); }
+.lobby-scene { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
+.lobby-scene::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, rgba(23, 17, 36, .94), rgba(29, 23, 44, .82) 24%, rgba(29, 23, 44, .48) 32%, transparent 46%), linear-gradient(0deg, rgba(29, 23, 36, .25), transparent 18%); }
 .lobby-copy { position: relative; z-index: 3; max-width: 460px; padding: 2.25rem clamp(1.25rem, 4vw, 2.5rem); }
 /* Let clicks through the copy except for controls and the scrollable desktop column. */
 .match-lobby.is-stage .lobby-copy { pointer-events: none; text-shadow: 0 1px 4px rgba(19, 10, 24, .4); }
@@ -225,7 +225,10 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-march-tag.is-me.is-star strong { background: var(--red, #c8102e); }
 .lobby-march-tag { transition: opacity .2s ease; }
 /* Keep the badges close to their bots. Full names and ratings open on hover or tap. */
-.lobby-scene:not(.is-hq) .lobby-march-tag.is-star:not(.is-peek, .is-me) strong { max-width: clamp(64px, 12svh, 144px); }
+.lobby-scene:not(.is-hq) .lobby-march-tag.is-star:not(.is-peek, .is-me) strong { padding: 3px; }
+.lobby-scene:not(.is-hq) .lobby-march-tag.is-star:not(.is-peek, .is-me) span { display: none; }
+.lobby-march-tag.is-star:not(.is-peek, .is-me) .lobby-march-medal { margin: 0; }
+.lobby-scene.is-hq .lobby-march-tag.is-me:not(.is-peek) small { display: none; }
 .lobby-scene:not(.is-hq) .lobby-march-tag:not(.is-peek) small { display: none; }
 .lobby-march-tag.is-peek strong { background: #251e2e; box-shadow: 0 0 0 1px rgba(255,255,255,.45); }
 .lobby-march-tag.is-peek small { max-width: 11rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 7px; border-radius: 8px; background: #251e2e; }
@@ -234,9 +237,6 @@ body:has(.lobby-page) { background: #1d1724; }
   .lobby-march-tag strong { font-size: 10px; padding: 2px 7px; gap: 4px; }
   .lobby-march-medal { width: 14px; height: 14px; margin-left: -4px; font-size: 9px; }
   .lobby-march-tag:not(.is-peek) small { display: none; }
-  .lobby-scene:not(.is-hq) .lobby-march-tag.is-star:not(.is-peek, .is-me) strong { padding: 3px; }
-  .lobby-scene:not(.is-hq) .lobby-march-tag.is-star:not(.is-peek, .is-me) span { display: none; }
-  .lobby-march-tag.is-star:not(.is-peek, .is-me) .lobby-march-medal { margin: 0; }
 }
 
 /* The stands (lobby-stands.js): arrows at the top to go from stand to stand, and on each stand's big
@@ -282,7 +282,7 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-screen-watch:not([href]) { background: rgba(8, 8, 8, .55); color: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 @keyframes lobby-live { 50% { opacity: .3; } }
 @media (max-width: 720px) {
-  .lobby-stands-nav { top: 8px; gap: 6px; }
+  .lobby-stands-nav { top: 8px; gap: 6px; width: max-content; max-width: 96%; }
   .lobby-stands-label { min-width: 0; padding: 4px 12px; }
   .lobby-stands-label strong { font-size: 13px; }
   .lobby-screen-watch { min-height: 36px; padding: 0 .8rem; font-size: 12px; }
@@ -294,6 +294,7 @@ body:has(.lobby-page) { background: #1d1724; }
 .lobby-stands-arrow:focus-visible, .lobby-motion:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Pause and play for the scene, bottom right. */
 .lobby-motion { right: 16px; bottom: 16px; z-index: 5; font-size: 0; }
+.lobby-motion[hidden] { display: none; }
 .lobby-motion::before { content: ''; width: 12px; height: 14px; border-left: 4px solid #fff; border-right: 4px solid #fff; box-sizing: border-box; }
 .lobby-motion[data-state="paused"]::before { width: 0; height: 0; border-style: solid; border-width: 8px 0 8px 13px; border-color: transparent transparent transparent #fff; margin-left: 4px; }
 /* Inside the HQ the lobby copy and the games panel step aside: the screens show the games. */
